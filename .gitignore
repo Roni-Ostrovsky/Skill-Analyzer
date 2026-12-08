@@ -1,0 +1,131 @@
+# =============================================================
+#  Skill Analyzer — .gitignore
+#  Rule of thumb (WORK_SPLIT.md §6): never commit API keys,
+#  CVs, credentials or .mcp.json.
+# =============================================================
+
+# -------------------------------------------------------------
+# Secrets & config with keys
+# -------------------------------------------------------------
+.mcp.json
+.env
+.env.*
+!.env.example
+*.local.json
+*.local.*
+!.mcp.json.example
+
+# Google / Gemini credentials (OAuth clients, tokens, service accounts)
+client_secret*.json
+credentials.json
+token.json
+service-account*.json
+*-sa-key.json
+*.pem
+*.key
+*.p12
+
+# n8n credential exports (`n8n export:credentials` — may be decrypted!)
+credentials/
+*credentials*.json
+
+# -------------------------------------------------------------
+# Personal data
+# -------------------------------------------------------------
+cv/
+**/cv.txt
+**/cv.pdf
+**/cv.docx
+**/resume.*
+**/*_cv.*
+**/*-cv.*
+
+# -------------------------------------------------------------
+# n8n local runtime (self-hosted)
+# -------------------------------------------------------------
+.n8n/
+n8n_data/
+n8n-data/
+*.sqlite
+*.sqlite-journal
+*.db
+database.sqlite*
+docker-compose.override.yml
+
+# Scratch exports / backups of workflows (commit only the final
+# files in workflows/)
+*.backup.json
+*.bak
+workflows/**/*.tmp.json
+exports/
+
+# -------------------------------------------------------------
+# Claude Code
+# -------------------------------------------------------------
+.claude/settings.local.json
+CLAUDE.local.md
+
+# -------------------------------------------------------------
+# Node (custom nodes, helper scripts)
+# -------------------------------------------------------------
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.npm/
+.pnpm-store/
+dist/
+build/
+
+# -------------------------------------------------------------
+# Python (helper scripts, if any)
+# -------------------------------------------------------------
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ipynb_checkpoints/
+
+# -------------------------------------------------------------
+# Logs & temp files
+# -------------------------------------------------------------
+logs/
+*.log
+tmp/
+temp/
+*.tmp
+*.swp
+*.swo
+*~
+
+# -------------------------------------------------------------
+# Large media (demo video is submitted separately; keep
+# screenshots/ committed)
+# -------------------------------------------------------------
+*.mp4
+*.mov
+*.mkv
+*.avi
+*.webm
+
+# -------------------------------------------------------------
+# OS files
+# -------------------------------------------------------------
+.DS_Store
+._*
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+
+# -------------------------------------------------------------
+# Editors / IDEs
+# -------------------------------------------------------------
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+.idea/
+*.code-workspace
+*.sublime-*
