@@ -1,0 +1,393 @@
+{
+  "id": "SkillAnalyzMain0",
+  "name": "Skill Analyzer — main",
+  "nodes": [
+    {
+      "id": "10fe6f5d-f498-a8b6-e289-83b3239fad70",
+      "name": "Weekly Schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        200
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "weeksInterval": 1,
+              "triggerAtDay": [
+                0
+              ],
+              "triggerAtHour": 9,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "e90f5721-3ed4-a0f4-353b-775c3e626338",
+      "name": "Manual Run (demo)",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        400
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "140771aa-5c2e-8c7c-41c6-430567dd369a",
+      "name": "Run collect-jobs",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        240,
+        300
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "value": "SkillAnalyzColl0",
+          "mode": "id"
+        },
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "64cb0a1d-4694-b494-17de-c805253e21bf",
+      "name": "Any new jobs?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        480,
+        200
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "db4a6a32-fa2c-86fa-37bf-e98bbc9fd7f6",
+              "leftValue": "={{ ($json.jobs || []).length }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "27f47193-2b7d-e26f-4f33-025d792ce01f",
+      "name": "No new jobs: stop",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        720,
+        360
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "ed45041e-0ca2-56be-2398-b3e85a30de14",
+      "name": "Run analyze",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        720,
+        120
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "value": "SkillAnalyzAnlz0",
+          "mode": "id"
+        },
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "3b68e88c-525e-ba8a-4f1f-43af8822b022",
+      "name": "Run report",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        960,
+        40
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "value": "SkillAnalyzRprt0",
+          "mode": "id"
+        },
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "a5d7fb22-adcf-e0e2-ef7e-260db2c574b3",
+      "name": "Failed: collect-jobs",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        480,
+        600
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "13df933e-5c14-f9eb-66b0-6c26a61f8b2d",
+              "name": "failed_step",
+              "value": "collect-jobs",
+              "type": "string"
+            },
+            {
+              "id": "15d427d5-ec5e-84ce-3b24-3595523ea3f6",
+              "name": "error_message",
+              "value": "={{ typeof $json.error === 'string' ? $json.error : ($json.error?.message || JSON.stringify($json.error)) }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "22d4d103-8c55-2c0e-d472-da174358ede8",
+      "name": "Failed: analyze",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        960,
+        600
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "f9a669ee-c7a9-f652-5e64-01d07d25fd90",
+              "name": "failed_step",
+              "value": "analyze",
+              "type": "string"
+            },
+            {
+              "id": "5de6a438-dbed-811d-e31a-92a5aa1640c4",
+              "name": "error_message",
+              "value": "={{ typeof $json.error === 'string' ? $json.error : ($json.error?.message || JSON.stringify($json.error)) }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "808c7990-a14d-c79a-3d70-c728f79074be",
+      "name": "Failed: report",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1200,
+        600
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "2ac19cfa-0216-940b-c479-077c995cd280",
+              "name": "failed_step",
+              "value": "report",
+              "type": "string"
+            },
+            {
+              "id": "7f75a025-a7f0-97b9-47dc-e554d50d8c0b",
+              "name": "error_message",
+              "value": "={{ typeof $json.error === 'string' ? $json.error : ($json.error?.message || JSON.stringify($json.error)) }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "a9debb0e-1a60-ce01-f36d-89c9c2d88135",
+      "name": "Send Error Email",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1440,
+        600
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "send",
+        "sendTo": "REPLACE_WITH_RECIPIENT@example.com",
+        "subject": "=Skill Analyzer run failed at {{ $json.failed_step }}",
+        "emailType": "text",
+        "message": "=The weekly Skill Analyzer run failed.\n\nFailed step: {{ $json.failed_step }}\nError: {{ $json.error_message }}\nTime: {{ $now.toFormat('yyyy-MM-dd HH:mm') }} (Asia/Jerusalem)\nExecution ID: {{ $execution.id }}\n\nOpen n8n > Executions to see which node inside the sub-workflow failed.",
+        "options": {
+          "appendAttribution": false
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Weekly Schedule": {
+      "main": [
+        [
+          {
+            "node": "Run collect-jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Manual Run (demo)": {
+      "main": [
+        [
+          {
+            "node": "Run collect-jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run collect-jobs": {
+      "main": [
+        [
+          {
+            "node": "Any new jobs?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Failed: collect-jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Any new jobs?": {
+      "main": [
+        [
+          {
+            "node": "Run analyze",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "No new jobs: stop",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run analyze": {
+      "main": [
+        [
+          {
+            "node": "Run report",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Failed: analyze",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run report": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Failed: report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Failed: collect-jobs": {
+      "main": [
+        [
+          {
+            "node": "Send Error Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Failed: analyze": {
+      "main": [
+        [
+          {
+            "node": "Send Error Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Failed: report": {
+      "main": [
+        [
+          {
+            "node": "Send Error Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Jerusalem"
+  },
+  "pinData": {},
+  "active": false,
+  "tags": []
+}

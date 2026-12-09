@@ -1,0 +1,86 @@
+{
+  "run_id": "2026-12-09T09:00:00Z",
+  "jobs_analyzed": 8,
+  "skills": [
+    { "name": "Docker", "category": "tool", "count": 6, "share": 0.75, "in_cv": false },
+    { "name": "Python", "category": "language", "count": 6, "share": 0.75, "in_cv": true },
+    { "name": "SQL", "category": "language", "count": 6, "share": 0.75, "in_cv": true },
+    { "name": "Git", "category": "tool", "count": 5, "share": 0.63, "in_cv": true },
+    { "name": "REST APIs", "category": "concept", "count": 5, "share": 0.63, "in_cv": true },
+    { "name": "AWS", "category": "cloud", "count": 4, "share": 0.5, "in_cv": false },
+    { "name": "JavaScript", "category": "language", "count": 4, "share": 0.5, "in_cv": true },
+    { "name": "CI/CD", "category": "concept", "count": 3, "share": 0.38, "in_cv": false },
+    { "name": "English", "category": "soft", "count": 3, "share": 0.38, "in_cv": true },
+    { "name": "Kubernetes", "category": "tool", "count": 3, "share": 0.38, "in_cv": false },
+    { "name": "PostgreSQL", "category": "tool", "count": 3, "share": 0.38, "in_cv": false },
+    { "name": "Linux", "category": "tool", "count": 2, "share": 0.25, "in_cv": true },
+    { "name": "Node.js", "category": "framework", "count": 2, "share": 0.25, "in_cv": false },
+    { "name": "React", "category": "framework", "count": 2, "share": 0.25, "in_cv": true },
+    { "name": "Teamwork", "category": "soft", "count": 2, "share": 0.25, "in_cv": true },
+    { "name": "Microservices", "category": "concept", "count": 1, "share": 0.13, "in_cv": false },
+    { "name": "TypeScript", "category": "language", "count": 1, "share": 0.13, "in_cv": false },
+    { "name": "Unit Testing", "category": "concept", "count": 1, "share": 0.13, "in_cv": true }
+  ],
+  "focus": [
+    {
+      "skill": "Docker",
+      "why": "Appears in 6/8 postings and is missing from the CV",
+      "topics": [
+        "Images vs containers",
+        "Writing a Dockerfile",
+        "Volumes and port mapping",
+        "docker compose for an app + database"
+      ],
+      "resources": [
+        {
+          "title": "Docker: Get started",
+          "url": "https://docs.docker.com/get-started/"
+        },
+        {
+          "title": "Docker Compose overview",
+          "url": "https://docs.docker.com/compose/"
+        }
+      ],
+      "project_idea": "Containerize your Flask course project with a Dockerfile and a compose file that also starts PostgreSQL"
+    },
+    {
+      "skill": "AWS",
+      "why": "Appears in 4/8 postings and is missing from the CV",
+      "topics": [
+        "IAM users and roles",
+        "EC2 basics",
+        "S3 buckets",
+        "Deploying a container to AWS"
+      ],
+      "resources": [
+        {
+          "title": "AWS Skill Builder: Cloud Practitioner Essentials",
+          "url": "https://skillbuilder.aws/"
+        },
+        {
+          "title": "AWS free tier deploy flask app tutorial",
+          "url": "https://www.google.com/search?q=AWS%20free%20tier%20deploy%20flask%20app%20tutorial"
+        }
+      ],
+      "project_idea": "Deploy the containerized Flask project to an AWS free-tier instance and store uploads in S3"
+    },
+    {
+      "skill": "PostgreSQL",
+      "why": "Appears in 3/8 postings; the CV shows SQL but not PostgreSQL",
+      "topics": [
+        "psql and basic administration",
+        "Indexes and EXPLAIN",
+        "Connecting from Python with psycopg"
+      ],
+      "resources": [
+        {
+          "title": "PostgreSQL Tutorial (official docs)",
+          "url": "https://www.postgresql.org/docs/current/tutorial.html"
+        }
+      ],
+      "project_idea": "Move the Flask project's database from SQLite to PostgreSQL and add two indexes for its slowest queries"
+    }
+  ],
+  "weekly_task": "Write a Dockerfile and a docker-compose.yml for your Flask course project (app + PostgreSQL), check that `docker compose up` runs it locally, and push both files to GitHub",
+  "summary": "This week 8 junior developer postings were analyzed. Python, SQL and Docker are the most requested skills, each appearing in 6 of 8 postings. You already have Python and SQL, so the plan focuses on Docker first, then AWS and PostgreSQL, which together cover most of the remaining gaps."
+}
