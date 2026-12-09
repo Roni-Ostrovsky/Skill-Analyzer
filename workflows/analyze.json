@@ -112,6 +112,12 @@
           "temperature": 0.1,
           "maxOutputTokens": 16384
         }
+      },
+      "credentials": {
+        "googlePalmApi": {
+          "id": "SkillAnalyzGemin",
+          "name": "Gemini (Skill Analyzer)"
+        }
       }
     },
     {
@@ -173,6 +179,12 @@
         "options": {
           "temperature": 0.2,
           "maxOutputTokens": 16384
+        }
+      },
+      "credentials": {
+        "googlePalmApi": {
+          "id": "SkillAnalyzGemin",
+          "name": "Gemini (Skill Analyzer)"
         }
       }
     },
