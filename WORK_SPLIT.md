@@ -7,8 +7,8 @@ Fill in the owners below, then treat this file as the source of truth. If you ch
 
 | Track | Owner |
 |---|---|
-| **Track A: Collection & Delivery** (jobs in, data stored, email out) | _______ |
-| **Track B: AI Core** (CV, prompts, analysis, orchestration) | _______ |
+| **Track A: Collection & Delivery** (jobs in, data stored, email out) | Yeeli |
+| **Track B: AI Core** (CV, prompts, analysis, orchestration) | Roni |
 | **Shared: Integration & Submission** | both |
 
 ---
