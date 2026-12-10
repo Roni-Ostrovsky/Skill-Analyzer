@@ -2,7 +2,7 @@
 
 Used by the **Extract Skills** node (Basic LLM Chain) in `workflows/analyze.json`.
 
-- **Model:** `models/gemini-2.5-flash`, temperature 0.1, structured output parser.
+- **Model:** `models/gemini-3.5-flash-lite` (set in the `Config` node), temperature 0.1, structured output parser.
 - **Batching:** all jobs (5–10, each ≤ ~6000 chars) **and** the CV go in **one call**. That is ~15k input tokens, well inside the context window, and it keeps us at 1 request per run on the free tier. Because one call names every skill, the canonical names stay consistent across jobs and between the jobs and the CV.
 - **Inputs** (from the `Prepare Inputs` Code node):
   - `jobs_text`: every job as `### JOB id=<id>` + title, company and description.

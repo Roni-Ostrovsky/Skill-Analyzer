@@ -2,7 +2,7 @@
 
 Used by the **Gap Analysis** node (Basic LLM Chain) in `workflows/analyze.json`.
 
-- **Model:** `models/gemini-2.5-flash`, temperature 0.2, structured output parser.
+- **Model:** `models/gemini-3.5-flash-lite` (set in the `Config` node), temperature 0.2, structured output parser.
 - **Inputs** (from the `Count Skills` Code node):
   - `top_skills_text`: the top 15 skills by `count`, each with category, count/jobs, share and `in_cv`. All of these numbers are computed in code.
   - `jobs_analyzed`: how many postings were analyzed.

@@ -1,6 +1,118 @@
 # Skill Analyzer
 
+Every Sunday morning, the Skill Analyzer reads the newest junior software-developer job postings in Israel, works out which skills the market is asking for, compares them with my CV, and emails me a short learning plan: the 2–3 skills to focus on, what to study, free resources, a project idea, and one concrete task for the week. A Google Sheet keeps the history, so I can follow trends across weeks and track my own progress.
+
+Built with **n8n** (self-hosted), **Gemini** (free tier), **Google Sheets** and **Gmail**, by Yeeli (Track A: collection and delivery) and Roni (Track B: AI core and orchestration).
+
 To run your own copy (Google Cloud, Sheet, credentials, CV and the values to change), see [SETUP.md](SETUP.md).
+
+## How it works
+
+Four n8n workflows, one JSON file each in `workflows/`. `main` runs the other three in order and passes each one's output to the next. The hand-offs follow fixed JSON contracts (`WORK_SPLIT.md` §2), so each workflow can be built and tested on its own.
+
+```
+main  (Sunday 09:00 Asia/Jerusalem, or a manual run)
+ │
+ ├─► collect-jobs ──► { run_id, jobs: [5–10 new postings] }
+ │        no new jobs? ──► stop quietly (no analysis, no email)
+ │
+ ├─► analyze ───────► { skills: [counted], focus: [2–3], weekly_task, summary }
+ │
+ ├─► report ────────► Google Sheet updated + weekly email sent
+ │
+ └─ any step fails ─► error email naming the step and the error
+```
+
+### 1. collect-jobs: find new postings
+
+- **Sources:** the public job-board APIs behind the careers pages of 32 tech employers in Israel: Greenhouse, Lever, Ashby and Comeet boards of companies such as Wiz, JFrog, Payoneer, AppsFlyer, Cato Networks and Fiverr, plus Amazon and Apple. Israeli job RSS feeds no longer exist, and the big local job boards have no free API, so this is the reliable free source. No API keys are needed.
+- **Filters, all in code:**
+  - located in Israel
+  - a software-development title
+  - no QA, test automation, SRE or DevOps roles
+  - no senior / staff / lead titles
+  - no more than 3 years of experience required
+  - at least 200 characters of description
+- **New jobs only:** every job gets an id (SHA-1 of its URL). Ids already in the Sheet's `Jobs` tab are skipped, so a job is never analyzed twice.
+- **Ranking:** junior / student roles first, then the newest, with at most 2 per company. The top 10 are kept and recorded in `Jobs`.
+- **Other sources:**
+  - a **Job Form**, for pasting postings by hand (a backup for thin weeks)
+  - a **sample** source: 10 fixed postings, no network needed, used for testing and for the demo
+
+### 2. analyze: what the market wants vs. what I have
+
+1. **CV:** read from a local plain-text file. Code removes emails, links, and phone and ID numbers before anything is sent to Gemini.
+2. **Extract skills (Gemini call 1):** all postings and the CV go in a single call (temperature 0.1, structured JSON output). For each posting the model lists the skills it asks for, and it lists the skills the CV shows. One call keeps names consistent ("JS" and "JavaScript" become one skill) and keeps the run at one request on the free tier.
+3. **Count in code:** a Code node merges aliases (k8s → Kubernetes) and counts each skill once per posting. It then computes `share = count / postings` and marks whether the skill is in the CV.
+4. **Plan (Gemini call 2):** the top 15 counted skills and the CV go to Gemini (temperature 0.2). It returns 2–3 focus skills, preferring frequent skills that are missing from the CV. Each focus skill comes with concrete topics, 1–3 free resources, a project idea that builds on a project already in my CV, a weekly task and a short summary.
+5. **Validate:** code checks the plan: 2–3 skills taken from the counted list, every field filled, real `http(s)` links. If the check fails, the call runs once more with the reasons. If it fails again, the run stops with an error.
+
+### 3. report: store and deliver
+
+- **Skills tab:** new skills are added with `status = learning`. For skills already there, only the counts and dates are updated (`total_count` accumulates across weeks). The `status` and `notes` columns are mine to edit, and the workflow never writes them.
+- **Plans tab:** one row per focus skill, per week.
+- **Re-run guard:** if a run's `run_id` is already in `Plans`, the Sheet isn't written again, so counts never double.
+- **Email:** an HTML email built from `templates/email.html` and sent with Gmail. It contains the summary, the top 3 skills this week (with counts and whether they're in my CV), each focus skill with topics, links and a project idea, this week's task, and a button to the Sheet. All styles are inline and the layout is a single 600 px table, so it reads well in Gmail on a phone.
+
+### 4. main: orchestration
+
+A Schedule Trigger (Sunday 09:00) and a Manual Trigger for demos start the three sub-workflows in order. Each step has an error output that leads to a single error email. If there are no new postings this week, the run stops without an email.
+
+## Why these tools
+
+| Tool | Used for | Why |
+|---|---|---|
+| n8n (self-hosted, Docker) | All four workflows | Visual flow that's easy to demo; free; Code nodes for the parts that need real logic |
+| Public job-board APIs | Job postings | Free, no keys, structured JSON; the RSS alternative is dead |
+| Gemini (free tier, `gemini-3.5-flash-lite`) | Skill extraction and the learning plan | Free, structured JSON output, large context: all postings fit in one call |
+| Google Sheets | Seen jobs, skill history, plans | Free, and easy to read and edit by hand (the `status` column) |
+| Gmail | Weekly report and error alerts | Free; the email is the product the user actually reads |
+
+## Design decisions
+
+- **The LLM extracts, the code counts.** Gemini only turns free text into skill names. Counting, shares, sorting, CV matching and validation are plain code, so the numbers in the email are exact and repeatable, and a bad model answer can't make up a statistic.
+- **Contracts between workflows.** Each hand-off has a fixed JSON shape, and each workflow validates its input and fails loudly when it's broken. That let the two of us build in parallel and test against sample data.
+- **The Sheet is memory, not output.** `Jobs` prevents repeats, `Skills` builds a trend over weeks, and `Plans` keeps every past plan. The user's own columns (`status`, `notes`) are never overwritten.
+- **Privacy.** The CV stays in a gitignored local file and is scrubbed before it reaches Gemini. No keys, tokens or personal data are in the repo: credentials live in n8n, and the Sheet ID and email address are placeholders.
+- **No made-up links.** When the model isn't sure of a resource's exact URL, the prompt tells it to give a Google search link instead.
+
+The full prompts, word for word, are in `prompts/`. Track B's decisions are in `DESIGN.md`.
+
+## Error handling and reliability
+
+- A failing company board is logged in `stats.failed` and skipped; the run carries on with the others.
+- Gemini calls retry up to 5 times, for rate limits (429) and overload (503).
+- An invalid plan is retried once with the reasons, then the run fails.
+- Any failed step sends an error email naming the step and the error.
+- Re-runs are safe: seen jobs are skipped, and a `run_id` that's already in `Plans` isn't written twice.
+
+## Limitations
+
+- The company list is curated (43 companies, 32 enabled). Workday employers (NVIDIA, Intel, Cisco …) block n8n's requests, and Google, Microsoft and Meta have no usable public API, so none of these are covered.
+- Real junior postings are scarce: after the filters, about 40 postings qualified on 10.12. Some weeks will have fewer than 5 new jobs, and then there's no email that week.
+- Each week analyzes at most 10 postings, so a single week's counts are noisy. `total_count` in the Sheet smooths this over time. Gemini's extraction also varies slightly between runs.
+- n8n runs on my own machine: it has to be on at 09:00 on Sunday. While the Google Cloud app is in "Testing" mode, the Sheets and Gmail sign-ins expire after 7 days and have to be renewed.
+
+## Next steps
+
+- More companies: detect a company's job-board type from its careers URL automatically, and add Workday sources from a network that isn't blocked.
+- A trend chart in the Sheet (skill share week by week), and an email line on skills marked `done`.
+- Publish the Google Cloud app, or use a service account for Sheets, so sign-ins don't expire.
+- Let the plan take my `status` column into account (skip skills I've finished).
+
+## Repository
+
+| Path | What |
+|---|---|
+| `workflows/` | `main.json`, `collect-jobs.json`, `analyze.json`, `report.json` (import into n8n) |
+| `prompts/` | The two Gemini prompts, with inputs and output schemas |
+| `templates/email.html` | The weekly email template |
+| `config/companies.json` | The companies and their job-board endpoints |
+| `samples/` | Sample jobs (input of `analyze`) and a sample analysis (input of `report`) |
+| `SETUP.md` | How to run your own copy |
+| `DESIGN.md`, `WORK_SPLIT.md` | Track B design decisions; the work split and contracts |
+
+The sections below are the detailed reference for collect-jobs and report.
 
 ## Job sources (`workflows/collect-jobs.json`)
 
