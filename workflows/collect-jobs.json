@@ -1,0 +1,724 @@
+{
+  "name": "collect-jobs",
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "id": "aa8a2a53-ffe0-4eb0-a56e-a81d370ebb3e",
+      "name": "When Executed by Another Workflow",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "6e688abb-7a95-43ad-a234-c85fe4880bea",
+      "name": "Manual Trigger (testing)",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "formTitle": "Skill Analyzer: add jobs by hand",
+        "formDescription": "Paste 1-10 job postings. Put a line with three dashes (---) between postings.<br>The first line of each posting is its title. You can add the lines \"Company: ...\" and \"URL: ...\" to any posting.<br>Each posting needs at least 200 characters of description. Pasted jobs skip the SDE/Israel filters.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Job postings",
+              "fieldType": "textarea",
+              "requiredField": true,
+              "placeholder": "Junior Backend Developer\nCompany: Acme\nURL: https://...\nWe are looking for ...\n---\nFrontend Developer\n..."
+            },
+            {
+              "fieldLabel": "Company",
+              "fieldType": "text",
+              "placeholder": "Used for postings without a \"Company:\" line"
+            },
+            {
+              "fieldLabel": "Job URL",
+              "fieldType": "text",
+              "placeholder": "Only used when you paste a single posting"
+            }
+          ]
+        },
+        "responseMode": "onReceived",
+        "options": {
+          "path": "skill-analyzer-add-jobs",
+          "buttonLabel": "Add jobs",
+          "appendAttribution": false,
+          "respondWithOptions": {
+            "values": {
+              "respondWith": "text",
+              "formSubmittedText": "Got it. The jobs are being added: see n8n > Executions for the result."
+            }
+          }
+        }
+      },
+      "id": "bc26f01d-e216-4a49-8a33-a112286b5b36",
+      "webhookId": "48ccdfec-2193-45e9-9437-c6c456a66a20",
+      "name": "Job Form",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        360
+      ],
+      "notes": "Manual source: paste job postings. Saved to the Jobs tab like automatic ones."
+    },
+    {
+      "parameters": {
+        "jsCode": "// ===== Settings: the only place to change config for this workflow =====\nconst input = $input.first()?.json || {};\n// Where the jobs come from when the caller doesn't say:\n//   'ats'    = live company job boards (the normal weekly run)\n//   'sample' = the fixed postings in the Sample Jobs node (offline, nothing saved)\n// main.json can override it by passing { source: 'ats' | 'sample' | 'form' }.\n// The Job Form always uses 'form'.\nconst DEFAULT_SOURCE = 'ats';\nconst FORM_FIELDS = { postings: 'Job postings', company: 'Company', url: 'Job URL' }; // labels in Job Form\n\nconst fromForm = FORM_FIELDS.postings in input;\nconst source = fromForm ? 'form' : (input.source || DEFAULT_SOURCE);\nif (!['ats', 'form', 'sample'].includes(source)) throw new Error('Unknown source \"' + source + '\": use ats, form or sample');\nreturn [{\n  json: {\n    run_id: input.run_id || new Date().toISOString(), // main.json may pass its own run_id\n    source,\n    form: { // pasted postings: from Job Form, or passed by main.json as { source: 'form', postings, company, url }\n      postings: input.postings ?? input[FORM_FIELDS.postings] ?? '',\n      company: input.company ?? input[FORM_FIELDS.company] ?? '',\n      url: input.url ?? input[FORM_FIELDS.url] ?? '',\n    },\n    sheet_id: 'PASTE_GOOGLE_SHEET_ID_HERE',            // same spreadsheet as report.json\n    seniority: 'junior',     // 'junior' = drop senior/staff/principal/lead titles, 'any' = keep them\n    max_jobs: 10,            // contract 2.1: 5-10 jobs per run\n    min_jobs: 5,\n    max_per_company: 2,      // spread picks across companies (relaxed if fewer than min_jobs)\n    detail_spare: 4,         // extra picks in case a details page fails or is too short\n  },\n}];\n"
+      },
+      "id": "e64ac3fe-e96a-4a9f-b18e-5dab7830cfc6",
+      "name": "Settings",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "7e1e3ca4-ef67-4b7a-913e-52856f3795d5",
+                    "leftValue": "={{ $json.source }}",
+                    "rightValue": "ats",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "ats"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "5cb2b202-aa3a-4877-9727-0b0a6c34f600",
+                    "leftValue": "={{ $json.source }}",
+                    "rightValue": "form",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "form"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "2c53a600-3d0d-4f13-80d7-cda62a4f5d79",
+                    "leftValue": "={{ $json.source }}",
+                    "rightValue": "sample",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "sample"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "0be25ba8-2871-4154-9df3-8b9c01bef6df",
+      "name": "Which Source?",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        440,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// ===== Companies: Israeli tech employers and where their jobs come from =====\n// One output item per HTTP request (Workday, Amazon and Apple are paged).\n// To add a company:\n//  - greenhouse / lever / ashby: { company, ats, slug } - slug from the careers \"Apply\" link\n//    (boards.greenhouse.io/<slug>, jobs.lever.co/<slug>, jobs.ashbyhq.com/<slug>)\n//  - comeet: { company, ats, uid, token } - both are on the public page comeet.com/jobs/<name>/<uid>\n//  - workday: { company, ats, host, tenant, site, facets, search, pages } - from <host>/<site>;\n//    facets = the Israel location filter ids (see README)\n// enabled: false = kept for reference but not fetched (see the entry's note).\n// Keep in sync with config/companies.json.\nconst COMPANIES = [\n  {\n    \"company\": \"NVIDIA\",\n    \"ats\": \"workday\",\n    \"host\": \"nvidia.wd5.myworkdayjobs.com\",\n    \"tenant\": \"nvidia\",\n    \"site\": \"NVIDIAExternalCareerSite\",\n    \"facets\": {\n      \"locationHierarchy1\": [\n        \"2fcb99c455831013ea52bbe14cf9326c\"\n      ]\n    },\n    \"search\": \"software\",\n    \"pages\": 5,\n    \"enabled\": false,\n    \"note\": \"Workday answers n8n with 429 (bot protection). Enable only if a normal request from your n8n succeeds.\"\n  },\n  {\n    \"company\": \"Intel\",\n    \"ats\": \"workday\",\n    \"host\": \"intel.wd1.myworkdayjobs.com\",\n    \"tenant\": \"intel\",\n    \"site\": \"External\",\n    \"facets\": {\n      \"locations\": [\n        \"1e4a4eb3adf1013563ba9174bf817fcd\",\n        \"1e4a4eb3adf101f41cd29774bf8184cd\",\n        \"1e4a4eb3adf101cb242c9e74bf8189cd\",\n        \"1e4a4eb3adf101aaeda8a474bf818ecd\"\n      ]\n    },\n    \"search\": \"\",\n    \"pages\": 2,\n    \"enabled\": false,\n    \"note\": \"Workday answers n8n with 429 (bot protection). Enable only if a normal request from your n8n succeeds.\"\n  },\n  {\n    \"company\": \"Cisco\",\n    \"ats\": \"workday\",\n    \"host\": \"cisco.wd5.myworkdayjobs.com\",\n    \"tenant\": \"cisco\",\n    \"site\": \"Cisco_Careers\",\n    \"facets\": {\n      \"locations\": [\n        \"3419053a4e7d1001f4eede2208d40000\",\n        \"2101eee3ea9601a17d3c72330302b433\",\n        \"3dbd26f9e73e1001f4d6754ea5640000\",\n        \"3419053a4e7d1001f4ec9c9face40000\"\n      ]\n    },\n    \"search\": \"\",\n    \"pages\": 3,\n    \"enabled\": false,\n    \"note\": \"Workday answers n8n with 429 (bot protection). Enable only if a normal request from your n8n succeeds.\"\n  },\n  {\n    \"company\": \"Applied Materials\",\n    \"ats\": \"workday\",\n    \"host\": \"amat.wd1.myworkdayjobs.com\",\n    \"tenant\": \"amat\",\n    \"site\": \"External\",\n    \"facets\": {\n      \"Country\": [\n        \"084562884af243748dad7c84c304d89a\"\n      ]\n    },\n    \"search\": \"software\",\n    \"pages\": 2,\n    \"enabled\": false,\n    \"note\": \"Workday answers n8n with 429 (bot protection). Enable only if a normal request from your n8n succeeds.\"\n  },\n  {\n    \"company\": \"KLA\",\n    \"ats\": \"workday\",\n    \"host\": \"kla.wd1.myworkdayjobs.com\",\n    \"tenant\": \"kla\",\n    \"site\": \"Search\",\n    \"facets\": {\n      \"Country\": [\n        \"084562884af243748dad7c84c304d89a\"\n      ]\n    },\n    \"search\": \"software\",\n    \"pages\": 2,\n    \"enabled\": false,\n    \"note\": \"Workday answers n8n with 429 (bot protection). Enable only if a normal request from your n8n succeeds.\"\n  },\n  {\n    \"company\": \"Salesforce\",\n    \"ats\": \"workday\",\n    \"host\": \"salesforce.wd12.myworkdayjobs.com\",\n    \"tenant\": \"salesforce\",\n    \"site\": \"External_Career_Site\",\n    \"facets\": {\n      \"CF_-_REC_-_LRV_-_Job_Posting_Anchor_-_Country_from_Job_Posting_Location_Extended\": [\n        \"084562884af243748dad7c84c304d89a\"\n      ]\n    },\n    \"search\": \"\",\n    \"pages\": 1,\n    \"enabled\": false,\n    \"note\": \"Workday answers n8n with 429 (bot protection). Enable only if a normal request from your n8n succeeds.\"\n  },\n  {\n    \"company\": \"PayPal\",\n    \"ats\": \"workday\",\n    \"host\": \"paypal.wd1.myworkdayjobs.com\",\n    \"tenant\": \"paypal\",\n    \"site\": \"jobs\",\n    \"facets\": {\n      \"locations\": [\n        \"bcdc9518960a01e6bcbbc1aa2d243c99\"\n      ]\n    },\n    \"search\": \"\",\n    \"pages\": 1,\n    \"enabled\": false,\n    \"note\": \"Workday answers n8n with 429 (bot protection). Enable only if a normal request from your n8n succeeds.\"\n  },\n  {\n    \"company\": \"CrowdStrike\",\n    \"ats\": \"workday\",\n    \"host\": \"crowdstrike.wd5.myworkdayjobs.com\",\n    \"tenant\": \"crowdstrike\",\n    \"site\": \"crowdstrikecareers\",\n    \"facets\": {\n      \"locationCountry\": [\n        \"084562884af243748dad7c84c304d89a\"\n      ]\n    },\n    \"search\": \"\",\n    \"pages\": 1,\n    \"enabled\": false,\n    \"note\": \"Workday answers n8n with 429 (bot protection). Enable only if a normal request from your n8n succeeds.\"\n  },\n  {\n    \"company\": \"Motorola Solutions\",\n    \"ats\": \"workday\",\n    \"host\": \"motorolasolutions.wd5.myworkdayjobs.com\",\n    \"tenant\": \"motorolasolutions\",\n    \"site\": \"Careers\",\n    \"facets\": {\n      \"locationCountry\": [\n        \"084562884af243748dad7c84c304d89a\"\n      ]\n    },\n    \"search\": \"\",\n    \"pages\": 1,\n    \"enabled\": false,\n    \"note\": \"Workday answers n8n with 429 (bot protection). Enable only if a normal request from your n8n succeeds.\"\n  },\n  {\n    \"company\": \"HP\",\n    \"ats\": \"workday\",\n    \"host\": \"hp.wd5.myworkdayjobs.com\",\n    \"tenant\": \"hp\",\n    \"site\": \"ExternalCareerSite\",\n    \"facets\": {\n      \"Location_Country\": [\n        \"084562884af243748dad7c84c304d89a\"\n      ]\n    },\n    \"search\": \"\",\n    \"pages\": 1,\n    \"enabled\": false,\n    \"note\": \"Workday answers n8n with 429 (bot protection). Enable only if a normal request from your n8n succeeds.\"\n  },\n  {\n    \"company\": \"Marvell\",\n    \"ats\": \"workday\",\n    \"host\": \"marvell.wd1.myworkdayjobs.com\",\n    \"tenant\": \"marvell\",\n    \"site\": \"MarvellCareers\",\n    \"facets\": {\n      \"Country\": [\n        \"084562884af243748dad7c84c304d89a\"\n      ]\n    },\n    \"search\": \"\",\n    \"pages\": 1,\n    \"enabled\": false,\n    \"note\": \"Workday answers n8n with 429 (bot protection). Enable only if a normal request from your n8n succeeds.\"\n  },\n  {\n    \"company\": \"Amazon\",\n    \"ats\": \"amazon\",\n    \"pages\": 2\n  },\n  {\n    \"company\": \"Apple\",\n    \"ats\": \"apple\",\n    \"pages\": 8\n  },\n  {\n    \"company\": \"Wiz\",\n    \"ats\": \"greenhouse\",\n    \"slug\": \"wizinc\"\n  },\n  {\n    \"company\": \"Riskified\",\n    \"ats\": \"greenhouse\",\n    \"slug\": \"riskified\"\n  },\n  {\n    \"company\": \"Payoneer\",\n    \"ats\": \"greenhouse\",\n    \"slug\": \"payoneer\"\n  },\n  {\n    \"company\": \"Taboola\",\n    \"ats\": \"greenhouse\",\n    \"slug\": \"taboola\"\n  },\n  {\n    \"company\": \"JFrog\",\n    \"ats\": \"greenhouse\",\n    \"slug\": \"jfrog\"\n  },\n  {\n    \"company\": \"Gong\",\n    \"ats\": \"greenhouse\",\n    \"slug\": \"gongio\"\n  },\n  {\n    \"company\": \"Similarweb\",\n    \"ats\": \"greenhouse\",\n    \"slug\": \"similarweb\"\n  },\n  {\n    \"company\": \"Cato Networks\",\n    \"ats\": \"greenhouse\",\n    \"slug\": \"catonetworks\"\n  },\n  {\n    \"company\": \"Axonius\",\n    \"ats\": \"greenhouse\",\n    \"slug\": \"axonius\"\n  },\n  {\n    \"company\": \"Yotpo\",\n    \"ats\": \"greenhouse\",\n    \"slug\": \"yotpo\"\n  },\n  {\n    \"company\": \"AppsFlyer\",\n    \"ats\": \"greenhouse\",\n    \"slug\": \"appsflyer\"\n  },\n  {\n    \"company\": \"Island\",\n    \"ats\": \"greenhouse\",\n    \"slug\": \"island\"\n  },\n  {\n    \"company\": \"Orca Security\",\n    \"ats\": \"greenhouse\",\n    \"slug\": \"orcasecurity\"\n  },\n  {\n    \"company\": \"Transmit Security\",\n    \"ats\": \"greenhouse\",\n    \"slug\": \"transmitsecurity\"\n  },\n  {\n    \"company\": \"Via\",\n    \"ats\": \"greenhouse\",\n    \"slug\": \"via\"\n  },\n  {\n    \"company\": \"Forter\",\n    \"ats\": \"greenhouse\",\n    \"slug\": \"forter\"\n  },\n  {\n    \"company\": \"BigID\",\n    \"ats\": \"greenhouse\",\n    \"slug\": \"bigid\"\n  },\n  {\n    \"company\": \"Torq\",\n    \"ats\": \"greenhouse\",\n    \"slug\": \"torq\"\n  },\n  {\n    \"company\": \"Tipalti\",\n    \"ats\": \"greenhouse\",\n    \"slug\": \"tipaltisolutions\"\n  },\n  {\n    \"company\": \"Mixtiles\",\n    \"ats\": \"greenhouse\",\n    \"slug\": \"mixtiles\"\n  },\n  {\n    \"company\": \"Apiiro\",\n    \"ats\": \"greenhouse\",\n    \"slug\": \"apiiro\"\n  },\n  {\n    \"company\": \"Nanit\",\n    \"ats\": \"greenhouse\",\n    \"slug\": \"nanit\"\n  },\n  {\n    \"company\": \"WalkMe\",\n    \"ats\": \"lever\",\n    \"slug\": \"walkme\"\n  },\n  {\n    \"company\": \"Cloudinary\",\n    \"ats\": \"lever\",\n    \"slug\": \"cloudinary\"\n  },\n  {\n    \"company\": \"HoneyBook\",\n    \"ats\": \"ashby\",\n    \"slug\": \"honeybook\"\n  },\n  {\n    \"company\": \"Nexxen\",\n    \"ats\": \"ashby\",\n    \"slug\": \"nexxen\"\n  },\n  {\n    \"company\": \"Moon Active\",\n    \"ats\": \"ashby\",\n    \"slug\": \"moonactive\"\n  },\n  {\n    \"company\": \"Redis\",\n    \"ats\": \"ashby\",\n    \"slug\": \"redis\"\n  },\n  {\n    \"company\": \"Fiverr\",\n    \"ats\": \"comeet\",\n    \"uid\": \"60.002\",\n    \"token\": \"62188018812631018862C4188\"\n  },\n  {\n    \"company\": \"Cyera\",\n    \"ats\": \"comeet\",\n    \"uid\": \"17.008\",\n    \"token\": \"7182A90154871823783FD838C031A802378\"\n  }\n];\n\n// One company -> list of HTTP requests (some sources are paged).\nconst PAGE = { workday: 20, amazon: 100, apple: 20 };\nfunction requestsFor(c) {\n  const get = (url, page = 0) => ({ ...c, method: 'GET', url, body: null, page });\n  switch (c.ats) {\n    case 'greenhouse': return [get(`https://boards-api.greenhouse.io/v1/boards/${c.slug}/jobs?content=true`)];\n    case 'lever': return [get(`https://api.lever.co/v0/postings/${c.slug}?mode=json`)];\n    case 'ashby': return [get(`https://api.ashbyhq.com/posting-api/job-board/${c.slug}`)];\n    case 'comeet': return [get(`https://www.comeet.co/careers-api/2.0/company/${c.uid}/positions?token=${c.token}&details=true`)];\n    case 'workday':\n      return Array.from({ length: c.pages || 3 }, (_, p) => ({\n        ...c, method: 'POST', page: p,\n        url: `https://${c.host}/wday/cxs/${c.tenant}/${c.site}/jobs`,\n        body: { appliedFacets: c.facets, limit: PAGE.workday, offset: p * PAGE.workday, searchText: c.search || '' },\n      }));\n    case 'amazon':\n      return Array.from({ length: c.pages || 2 }, (_, p) =>\n        get(`https://www.amazon.jobs/en/search.json?base_query=&loc_query=Israel&country=ISR&sort=recent&result_limit=${PAGE.amazon}&offset=${p * PAGE.amazon}`, p));\n    case 'apple':\n      return Array.from({ length: c.pages || 8 }, (_, p) =>\n        get(`https://jobs.apple.com/en-il/search?location=israel-ISR&sort=newest&page=${p + 1}`, p));\n    default: return [];\n  }\n}\n\nreturn COMPANIES.filter((c) => c.enabled !== false).flatMap(requestsFor).map((r) => ({ json: r }));\n"
+      },
+      "id": "6d338167-948b-4250-9c99-472a3a0b306d",
+      "name": "Companies",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "={{ $json.method }}",
+        "url": "={{ $json.url }}",
+        "sendBody": "={{ $json.method === 'POST' }}",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body || {}) }}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 300
+            }
+          },
+          "timeout": 30000,
+          "response": {
+            "response": {
+              "responseFormat": "autodetect"
+            }
+          }
+        }
+      },
+      "id": "f28dcc4b-6671-4205-9175-0a98982c12d6",
+      "name": "Fetch Job Lists",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 1000,
+      "onError": "continueRegularOutput",
+      "notes": "One request per company page. Errors are passed on and listed in stats.failed."
+    },
+    {
+      "parameters": {
+        "jsCode": "// ===== Normalize & Filter: list responses -> SDE jobs in Israel =====\n// Input: one item per HTTP response (JSON arrays are split into one item per element).\n// Output: ONE item { stats, jobs: [...] } so the run continues even when nothing matches.\n// ---------- filter rules (edit here) ----------\r\nconst IL_LOCATION = /\\b(israel|isr|tel[\\s-]?aviv|herzliy?a|haifa|jerusalem|petah?[\\s-]?tikv?a|petach[\\s-]?tikv?a|ra'?anana|be'?er[\\s-]?sheva|ramat[\\s-]?gan|yokneam|caesarea|netanya|rehovot|kfar[\\s-]?saba|hod[\\s-]?hasharon|airport city|or yehuda|bnei[\\s-]?brak|modi'?in|givatayim|holon|rishon|ness ziona|ashdod|kiryat[\\s-]?gat|tel hai)\\b/i;\r\nconst TITLE_INCLUDE = /(software|\\bsw\\b|developer|\\bdev\\b|\\bsde\\b|backend|back[\\s-]end|front[\\s-]?end|full[\\s-]?stack|\\bswe\\b|programmer|algorithms?\\s+(engineer|developer)|embedded|firmware|low[\\s-]level|mobile|android|\\bios\\b|macos|platform engineer|\\bai engineer|מפתח|מהנדס.{0,3}תוכנה)/i;\r\n// Always dropped: QA, SRE/DevOps, support, sales, management, non-software roles.\r\nconst TITLE_EXCLUDE = /(\\bqa\\b|quality|\\btest|tester|testing|automation|\\bsdet\\b|verification|validation|בודק|בדיקות|\\bsre\\b|site reliability|devops|dev ops|devsecops|production engineer|\\bnoc\\b|\\bit\\b|helpdesk|help desk|support|solutions?\\s+(engineer|architect|consultant)|consultant|sales|pre[\\s-]?sales|professional services|analyst|designer|product manager|product owner|project manager|program manager|team lead|tech lead|\\blead\\b|manager|director|head of|\\bvp\\b|chief|recruit|talent|hardware|mechanical|electrical|\\bpcb\\b|\\basic\\b|\\bfpga\\b|\\bvlsi\\b|physical design|threat|researcher|data scientist)/i;\r\n// Dropped only when the title has no clear developer keyword (keeps \"Software Engineer - Cloud Infrastructure\").\r\nconst TITLE_EXCLUDE_SOFT = /(\\bops\\b|operations|finops|infrastructure|\\binfra\\b|reliability|customer|field|implementation|integration engineer|deployment|security engineer|detection engineer|network engineer|\\bdba\\b|data engineer|machine learning engineer)/i;\r\nconst STRONG_SDE = /(software (engineer|developer|development)|\\bsw engineer|developer|\\bsde\\b|backend|back[\\s-]end|front[\\s-]?end|full[\\s-]?stack|\\bswe\\b|מפתח|מהנדס.{0,3}תוכנה)/i;\r\nconst DEPT_EXCLUDE = /(\\bqa\\b|quality|devops|\\bsre\\b|\\bit\\b|support|sales|customer|marketing|finance|legal|people|\\bhr\\b|g&a|operations)/i;\r\nconst SENIOR = /(senior|\\bsr\\b|\\bsr\\.|staff|principal|\\blead\\b|architect|expert|\\biii\\b|\\biv\\b)/i;\r\nconst JUNIOR = /(junior|\\bjr\\b|\\bjr\\.|student|intern\\b|internship|graduate|entry|new grad|\\b20\\d\\d\\b|סטודנט|ג'וניור|\\bi\\b$|\\b1\\b$)/i;\r\nconst MIN_DESCRIPTION = 200;\r\nconst MAX_DESCRIPTION = 6000;\r\n\r\n// ---------- helpers ----------\r\nfunction isSdeTitle(title) {\r\n  if (!TITLE_INCLUDE.test(title) || TITLE_EXCLUDE.test(title)) return false;\r\n  return STRONG_SDE.test(title) || !TITLE_EXCLUDE_SOFT.test(title);\r\n}\r\nfunction decodeEntities(s) {\r\n  return String(s || '')\r\n    .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '\"')\r\n    .replace(/&#39;|&apos;/g, \"'\").replace(/&nbsp;/g, ' ')\r\n    .replace(/&#(\\d+);/g, (_, n) => String.fromCharCode(+n))\r\n    .replace(/&amp;/g, '&');\r\n}\r\nfunction htmlToText(s) {\r\n  let t = decodeEntities(s); // Greenhouse content is entity-escaped HTML\r\n  t = t.replace(/<(script|style)[\\s\\S]*?<\\/\\1>/gi, ' ')\r\n    .replace(/<\\s*(br|\\/p|\\/li|\\/h\\d|\\/div|\\/ul)\\s*\\/?>/gi, '\\n')\r\n    .replace(/<li[^>]*>/gi, '\\n- ')\r\n    .replace(/<[^>]+>/g, ' ');\r\n  t = decodeEntities(t);\r\n  return t.replace(/[ \\t ]+/g, ' ').replace(/ *\\n */g, '\\n').replace(/\\n{3,}/g, '\\n\\n').trim();\r\n}\r\nfunction sha1(msg) {\r\n  const bytes = Array.from(unescape(encodeURIComponent(msg)), c => c.charCodeAt(0));\r\n  const ml = bytes.length * 8;\r\n  bytes.push(0x80);\r\n  while (bytes.length % 64 !== 56) bytes.push(0);\r\n  for (let i = 7; i >= 0; i--) bytes.push(i >= 4 ? 0 : (ml >>> (i * 8)) & 0xff);\r\n  let [h0, h1, h2, h3, h4] = [0x67452301, 0xefcdab89, 0x98badcfe, 0x10325476, 0xc3d2e1f0];\r\n  const rotl = (x, n) => (x << n) | (x >>> (32 - n));\r\n  for (let off = 0; off < bytes.length; off += 64) {\r\n    const w = new Array(80);\r\n    for (let i = 0; i < 16; i++) w[i] = (bytes[off + 4 * i] << 24) | (bytes[off + 4 * i + 1] << 16) | (bytes[off + 4 * i + 2] << 8) | bytes[off + 4 * i + 3];\r\n    for (let i = 16; i < 80; i++) w[i] = rotl(w[i - 3] ^ w[i - 8] ^ w[i - 14] ^ w[i - 16], 1);\r\n    let [a, b, c, d, e] = [h0, h1, h2, h3, h4];\r\n    for (let i = 0; i < 80; i++) {\r\n      const [f, k] = i < 20 ? [(b & c) | (~b & d), 0x5a827999] : i < 40 ? [b ^ c ^ d, 0x6ed9eba1] : i < 60 ? [(b & c) | (b & d) | (c & d), 0x8f1bbcdc] : [b ^ c ^ d, 0xca62c1d6];\r\n      const t = (rotl(a, 5) + f + e + k + w[i]) | 0;\r\n      e = d; d = c; c = rotl(b, 30); b = a; a = t;\r\n    }\r\n    h0 = (h0 + a) | 0; h1 = (h1 + b) | 0; h2 = (h2 + c) | 0; h3 = (h3 + d) | 0; h4 = (h4 + e) | 0;\r\n  }\r\n  return [h0, h1, h2, h3, h4].map(h => (h >>> 0).toString(16).padStart(8, '0')).join('');\r\n}\r\n// Apple pages embed their data as window.__staticRouterHydrationData = JSON.parse(\"...\")\r\nfunction appleData(html) {\r\n  const m = String(html || '').match(/window\\.__staticRouterHydrationData = JSON\\.parse\\((\"(?:[^\"\\\\]|\\\\.)*\")\\)/);\r\n  return m ? JSON.parse(JSON.parse(m[1])).loaderData || {} : {};\r\n}\r\n// Workday \"Posted 3 Days Ago\" / \"Posted Today\" / \"Posted 30+ Days Ago\" -> ISO date\r\nfunction workdayDate(postedOn, runId) {\r\n  const now = Date.parse(runId) || Date.now();\r\n  const s = String(postedOn || '');\r\n  const days = /today/i.test(s) ? 0 : /yesterday/i.test(s) ? 1 : parseInt((s.match(/(\\d+)\\+?\\s*days?/i) || [])[1] || '60', 10);\r\n  return new Date(now - days * 864e5).toISOString();\r\n}\r\n// The HTTP Request node returns non-JSON bodies (Apple's HTML) as { data: \"<text>\" }\r\nconst bodyText = (json) => (typeof json === 'string' ? json : json.data || '');\n\n// ---------- list responses -> raw jobs ----------\r\n// detail_url is set when the list has no (full) description; the Fetch Details step fills it in later.\r\nfunction mapList(json, co, runId) {\r\n  switch (co.ats) {\r\n    case 'greenhouse':\r\n      return (json.jobs || []).map(j => ({\r\n        title: j.title, url: j.absolute_url,\r\n        location: [j.location?.name, ...(j.offices || []).map(o => o.name)].filter(Boolean).join(' | '),\r\n        department: (j.departments || []).map(d => d.name).join(', '),\r\n        description: htmlToText(j.content), posted_at: j.updated_at || j.first_published,\r\n      }));\r\n    case 'lever': // the HTTP node splits arrays: one posting per item\r\n      return [{\r\n        title: json.text, url: json.hostedUrl,\r\n        location: [json.categories?.location, ...(json.categories?.allLocations || []), json.country === 'IL' ? 'Israel' : json.country].filter(Boolean).join(' | '),\r\n        department: [json.categories?.department, json.categories?.team].filter(Boolean).join(', '),\r\n        description: [json.descriptionPlain, ...(json.lists || []).map(l => `${l.text}\\n${htmlToText(l.content)}`), json.additionalPlain].filter(Boolean).join('\\n\\n'),\r\n        posted_at: json.createdAt ? new Date(json.createdAt).toISOString() : null,\r\n      }];\r\n    case 'ashby':\r\n      return (json.jobs || []).filter(j => j.isListed !== false).map(j => ({\r\n        title: j.title, url: j.jobUrl,\r\n        location: [j.location, ...(j.secondaryLocations || []).map(s => s.location), j.address?.postalAddress?.addressCountry].filter(Boolean).join(' | '),\r\n        department: [j.department, j.team].filter(Boolean).join(', '),\r\n        description: j.descriptionPlain || htmlToText(j.descriptionHtml), posted_at: j.publishedAt,\r\n      }));\r\n    case 'comeet': // one position per item\r\n      return [{\r\n        title: json.name, url: json.url_active_page || json.url_comeet_hosted_page,\r\n        location: [json.location?.name, json.location?.city, json.location?.country === 'IL' ? 'Israel' : json.location?.country].filter(Boolean).join(' | '),\r\n        department: json.department || '',\r\n        description: (json.details || []).filter(d => !/equal opportunit/i.test(d.name)).map(d => `${d.name}\\n${htmlToText(d.value)}`).join('\\n\\n'),\r\n        posted_at: json.time_updated, junior_hint: /entry|junior|student|intern/i.test(json.experience_level || ''),\r\n        senior_hint: /senior|lead/i.test(json.experience_level || ''),\r\n      }];\r\n    case 'workday': // list has no description; the request is already filtered to Israel by facet\r\n      return (json.jobPostings || []).filter(p => p.externalPath).map(p => ({\r\n        title: p.title, url: `https://${co.host}/${co.site}${p.externalPath}`,\r\n        location: `${p.locationsText || ''} | Israel`, department: '',\r\n        description: '', posted_at: workdayDate(p.postedOn, runId),\r\n        detail_url: `https://${co.host}/wday/cxs/${co.tenant}/${co.site}${p.externalPath}`,\r\n      }));\r\n    case 'amazon':\r\n      return (json.jobs || []).map(j => ({\r\n        title: j.title, url: `https://www.amazon.jobs${j.job_path}`,\r\n        location: [j.location, j.normalized_location, j.country_code === 'ISR' ? 'Israel' : ''].filter(Boolean).join(' | '),\r\n        department: [j.job_category, j.business_category].filter(Boolean).join(', '),\r\n        description: htmlToText([j.description, j.basic_qualifications && `Basic qualifications:<br/>${j.basic_qualifications}`, j.preferred_qualifications && `Preferred qualifications:<br/>${j.preferred_qualifications}`].filter(Boolean).join('<br/><br/>')),\r\n        posted_at: Date.parse(j.posted_date) ? new Date(Date.parse(j.posted_date)).toISOString() : null,\r\n        junior_hint: !!(j.is_intern || j.university_job), senior_hint: !!j.is_manager,\r\n      }));\r\n    case 'apple': { // HTML page; summary only, full text comes from the details page\r\n      const results = appleData(bodyText(json)).search?.searchResults || [];\r\n      return results.map(r => {\r\n        const url = `https://jobs.apple.com/en-il/details/${r.id}/${r.transformedPostingTitle}${r.team?.teamCode ? `?team=${r.team.teamCode}` : ''}`;\r\n        return {\r\n          title: r.postingTitle, url,\r\n          location: [...(r.locations || []).map(l => `${l.name}, ${l.countryName}`)].join(' | '),\r\n          department: r.team?.teamName || '',\r\n          description: r.jobSummary || '', posted_at: r.postDateInGMT, detail_url: url,\r\n        };\r\n      });\r\n    }\r\n    default:\r\n      return [];\r\n  }\r\n}\r\n\r\n// ---------- main ----------\r\nfunction normalizeAndFilter(responses, companyOf, settings) {\r\n  const stats = { fetched: 0, failed: [], dropped: { location: 0, title: 0, department: 0, seniority: 0, description: 0 } };\r\n  const ids = new Set();\r\n  const out = [];\r\n  responses.forEach((item, i) => {\r\n    const co = companyOf(i);\r\n    if (item.json.error) { if (!stats.failed.includes(co.company)) stats.failed.push(co.company); return; }\r\n    let raws;\r\n    try { raws = mapList(item.json, co, settings.run_id); }\r\n    catch (e) { if (!stats.failed.includes(co.company)) stats.failed.push(co.company); return; }\r\n    for (const raw of raws) {\r\n      stats.fetched++;\r\n      const title = String(raw.title || '').trim();\r\n      const description = (raw.description || '').trim().slice(0, MAX_DESCRIPTION);\r\n      if (!IL_LOCATION.test(raw.location || '')) { stats.dropped.location++; continue; }\r\n      if (!isSdeTitle(title)) { stats.dropped.title++; continue; }\r\n      if (raw.department && DEPT_EXCLUDE.test(raw.department)) { stats.dropped.department++; continue; }\r\n      if (settings.seniority === 'junior' && (SENIOR.test(title) || raw.senior_hint)) { stats.dropped.seniority++; continue; }\r\n      if (!raw.detail_url && description.length < MIN_DESCRIPTION) { stats.dropped.description++; continue; }\r\n      const url = raw.url || '';\r\n      const id = sha1(url || `${title}|${co.company}`);\r\n      if (ids.has(id)) continue;\r\n      ids.add(id);\r\n      out.push({\r\n        id, title, company: co.company, url, source: 'ats', ats: co.ats,\r\n        location: raw.location, department: raw.department || '',\r\n        posted_at: raw.posted_at || null,\r\n        is_junior: JUNIOR.test(title) || !!raw.junior_hint,\r\n        description, detail_url: raw.detail_url || '',\r\n      });\r\n    }\r\n  });\r\n  return { jobs: out, stats };\r\n}\n\nconst settings = $('Settings').first().json;\nconst { jobs, stats } = normalizeAndFilter(\n  $input.all(),\n  (i) => $('Companies').itemMatching(i).json,\n  settings,\n);\nreturn [{ json: { stats: { ...stats, matched: jobs.length }, jobs } }];\n"
+      },
+      "id": "fa157b9c-21ab-4a01-9637-4a422d176277",
+      "name": "Normalize & Filter",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// ===== Parse Form: pasted postings -> jobs (same shape as Normalize & Filter) =====\n// No title/location filters here: you chose these postings yourself.\n// ---------- filter rules (edit here) ----------\r\nconst IL_LOCATION = /\\b(israel|isr|tel[\\s-]?aviv|herzliy?a|haifa|jerusalem|petah?[\\s-]?tikv?a|petach[\\s-]?tikv?a|ra'?anana|be'?er[\\s-]?sheva|ramat[\\s-]?gan|yokneam|caesarea|netanya|rehovot|kfar[\\s-]?saba|hod[\\s-]?hasharon|airport city|or yehuda|bnei[\\s-]?brak|modi'?in|givatayim|holon|rishon|ness ziona|ashdod|kiryat[\\s-]?gat|tel hai)\\b/i;\r\nconst TITLE_INCLUDE = /(software|\\bsw\\b|developer|\\bdev\\b|\\bsde\\b|backend|back[\\s-]end|front[\\s-]?end|full[\\s-]?stack|\\bswe\\b|programmer|algorithms?\\s+(engineer|developer)|embedded|firmware|low[\\s-]level|mobile|android|\\bios\\b|macos|platform engineer|\\bai engineer|מפתח|מהנדס.{0,3}תוכנה)/i;\r\n// Always dropped: QA, SRE/DevOps, support, sales, management, non-software roles.\r\nconst TITLE_EXCLUDE = /(\\bqa\\b|quality|\\btest|tester|testing|automation|\\bsdet\\b|verification|validation|בודק|בדיקות|\\bsre\\b|site reliability|devops|dev ops|devsecops|production engineer|\\bnoc\\b|\\bit\\b|helpdesk|help desk|support|solutions?\\s+(engineer|architect|consultant)|consultant|sales|pre[\\s-]?sales|professional services|analyst|designer|product manager|product owner|project manager|program manager|team lead|tech lead|\\blead\\b|manager|director|head of|\\bvp\\b|chief|recruit|talent|hardware|mechanical|electrical|\\bpcb\\b|\\basic\\b|\\bfpga\\b|\\bvlsi\\b|physical design|threat|researcher|data scientist)/i;\r\n// Dropped only when the title has no clear developer keyword (keeps \"Software Engineer - Cloud Infrastructure\").\r\nconst TITLE_EXCLUDE_SOFT = /(\\bops\\b|operations|finops|infrastructure|\\binfra\\b|reliability|customer|field|implementation|integration engineer|deployment|security engineer|detection engineer|network engineer|\\bdba\\b|data engineer|machine learning engineer)/i;\r\nconst STRONG_SDE = /(software (engineer|developer|development)|\\bsw engineer|developer|\\bsde\\b|backend|back[\\s-]end|front[\\s-]?end|full[\\s-]?stack|\\bswe\\b|מפתח|מהנדס.{0,3}תוכנה)/i;\r\nconst DEPT_EXCLUDE = /(\\bqa\\b|quality|devops|\\bsre\\b|\\bit\\b|support|sales|customer|marketing|finance|legal|people|\\bhr\\b|g&a|operations)/i;\r\nconst SENIOR = /(senior|\\bsr\\b|\\bsr\\.|staff|principal|\\blead\\b|architect|expert|\\biii\\b|\\biv\\b)/i;\r\nconst JUNIOR = /(junior|\\bjr\\b|\\bjr\\.|student|intern\\b|internship|graduate|entry|new grad|\\b20\\d\\d\\b|סטודנט|ג'וניור|\\bi\\b$|\\b1\\b$)/i;\r\nconst MIN_DESCRIPTION = 200;\r\nconst MAX_DESCRIPTION = 6000;\r\n\r\n// ---------- helpers ----------\r\nfunction isSdeTitle(title) {\r\n  if (!TITLE_INCLUDE.test(title) || TITLE_EXCLUDE.test(title)) return false;\r\n  return STRONG_SDE.test(title) || !TITLE_EXCLUDE_SOFT.test(title);\r\n}\r\nfunction decodeEntities(s) {\r\n  return String(s || '')\r\n    .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '\"')\r\n    .replace(/&#39;|&apos;/g, \"'\").replace(/&nbsp;/g, ' ')\r\n    .replace(/&#(\\d+);/g, (_, n) => String.fromCharCode(+n))\r\n    .replace(/&amp;/g, '&');\r\n}\r\nfunction htmlToText(s) {\r\n  let t = decodeEntities(s); // Greenhouse content is entity-escaped HTML\r\n  t = t.replace(/<(script|style)[\\s\\S]*?<\\/\\1>/gi, ' ')\r\n    .replace(/<\\s*(br|\\/p|\\/li|\\/h\\d|\\/div|\\/ul)\\s*\\/?>/gi, '\\n')\r\n    .replace(/<li[^>]*>/gi, '\\n- ')\r\n    .replace(/<[^>]+>/g, ' ');\r\n  t = decodeEntities(t);\r\n  return t.replace(/[ \\t ]+/g, ' ').replace(/ *\\n */g, '\\n').replace(/\\n{3,}/g, '\\n\\n').trim();\r\n}\r\nfunction sha1(msg) {\r\n  const bytes = Array.from(unescape(encodeURIComponent(msg)), c => c.charCodeAt(0));\r\n  const ml = bytes.length * 8;\r\n  bytes.push(0x80);\r\n  while (bytes.length % 64 !== 56) bytes.push(0);\r\n  for (let i = 7; i >= 0; i--) bytes.push(i >= 4 ? 0 : (ml >>> (i * 8)) & 0xff);\r\n  let [h0, h1, h2, h3, h4] = [0x67452301, 0xefcdab89, 0x98badcfe, 0x10325476, 0xc3d2e1f0];\r\n  const rotl = (x, n) => (x << n) | (x >>> (32 - n));\r\n  for (let off = 0; off < bytes.length; off += 64) {\r\n    const w = new Array(80);\r\n    for (let i = 0; i < 16; i++) w[i] = (bytes[off + 4 * i] << 24) | (bytes[off + 4 * i + 1] << 16) | (bytes[off + 4 * i + 2] << 8) | bytes[off + 4 * i + 3];\r\n    for (let i = 16; i < 80; i++) w[i] = rotl(w[i - 3] ^ w[i - 8] ^ w[i - 14] ^ w[i - 16], 1);\r\n    let [a, b, c, d, e] = [h0, h1, h2, h3, h4];\r\n    for (let i = 0; i < 80; i++) {\r\n      const [f, k] = i < 20 ? [(b & c) | (~b & d), 0x5a827999] : i < 40 ? [b ^ c ^ d, 0x6ed9eba1] : i < 60 ? [(b & c) | (b & d) | (c & d), 0x8f1bbcdc] : [b ^ c ^ d, 0xca62c1d6];\r\n      const t = (rotl(a, 5) + f + e + k + w[i]) | 0;\r\n      e = d; d = c; c = rotl(b, 30); b = a; a = t;\r\n    }\r\n    h0 = (h0 + a) | 0; h1 = (h1 + b) | 0; h2 = (h2 + c) | 0; h3 = (h3 + d) | 0; h4 = (h4 + e) | 0;\r\n  }\r\n  return [h0, h1, h2, h3, h4].map(h => (h >>> 0).toString(16).padStart(8, '0')).join('');\r\n}\r\n// Apple pages embed their data as window.__staticRouterHydrationData = JSON.parse(\"...\")\r\nfunction appleData(html) {\r\n  const m = String(html || '').match(/window\\.__staticRouterHydrationData = JSON\\.parse\\((\"(?:[^\"\\\\]|\\\\.)*\")\\)/);\r\n  return m ? JSON.parse(JSON.parse(m[1])).loaderData || {} : {};\r\n}\r\n// Workday \"Posted 3 Days Ago\" / \"Posted Today\" / \"Posted 30+ Days Ago\" -> ISO date\r\nfunction workdayDate(postedOn, runId) {\r\n  const now = Date.parse(runId) || Date.now();\r\n  const s = String(postedOn || '');\r\n  const days = /today/i.test(s) ? 0 : /yesterday/i.test(s) ? 1 : parseInt((s.match(/(\\d+)\\+?\\s*days?/i) || [])[1] || '60', 10);\r\n  return new Date(now - days * 864e5).toISOString();\r\n}\r\n// The HTTP Request node returns non-JSON bodies (Apple's HTML) as { data: \"<text>\" }\r\nconst bodyText = (json) => (typeof json === 'string' ? json : json.data || '');\n\n// ---------- pasted postings -> jobs ----------\n// Text format (one or more postings, separated by a line of three or more dashes):\n//   First line = job title (or a \"Title: ...\" line anywhere)\n//   Optional lines \"Company: ...\" and \"URL: ...\" (also \"חברה:\" / \"קישור:\")\n//   Everything else = the description\nconst FORM_SEPARATOR = /^\\s*-{3,}\\s*$/m;\nconst MAX_FORM_JOBS = 10;\nfunction parsePostings(form, runId) {\n  const stats = { fetched: 0, failed: [], dropped: { description: 0, extra: 0 } };\n  const blocks = String(form.postings || '').split(FORM_SEPARATOR).map((b) => b.trim()).filter(Boolean);\n  const jobs = [];\n  const ids = new Set();\n  blocks.forEach((block, n) => {\n    stats.fetched++;\n    if (jobs.length >= MAX_FORM_JOBS) { stats.dropped.extra++; return; }\n    const text = /<\\/?[a-z][^>]*>/i.test(block) ? htmlToText(block) : decodeEntities(block);\n    const meta = {};\n    const body = [];\n    for (const line of text.split('\\n')) {\n      const m = line.match(/^\\s*(title|company|url|link|כותרת|תפקיד|חברה|קישור)\\s*[:：]\\s*(.+)$/i);\n      if (m) {\n        const key = { title: 'title', 'כותרת': 'title', 'תפקיד': 'title', company: 'company', 'חברה': 'company' }[m[1].toLowerCase()] || 'url';\n        if (!meta[key]) meta[key] = m[2].trim();\n      } else body.push(line);\n    }\n    if (!meta.title) {\n      const i = body.findIndex((l) => l.trim());\n      meta.title = i >= 0 ? body.splice(i, 1)[0].trim() : '';\n    }\n    const title = meta.title.slice(0, 150) || `Pasted job ${n + 1}`;\n    const company = meta.company || String(form.company || '').trim() || 'Unknown';\n    const url = meta.url || (blocks.length === 1 ? String(form.url || '').trim() : '');\n    const description = body.join('\\n').replace(/[ \\t ]+/g, ' ').replace(/ *\\n */g, '\\n').replace(/\\n{3,}/g, '\\n\\n').trim().slice(0, MAX_DESCRIPTION);\n    if (description.length < MIN_DESCRIPTION) { stats.dropped.description++; return; }\n    const id = sha1(url || `${title}|${company}|${description.slice(0, 500)}`);\n    if (ids.has(id)) return;\n    ids.add(id);\n    jobs.push({\n      id, title, company, url, source: 'form', ats: 'form', location: '', department: '',\n      posted_at: runId, is_junior: JUNIOR.test(title), description, detail_url: '',\n    });\n  });\n  return { jobs, stats };\n}\n\nconst s = $('Settings').first().json;\nconst { jobs, stats } = parsePostings(s.form, s.run_id);\nreturn [{ json: { stats: { ...stats, matched: jobs.length }, jobs } }];\n"
+      },
+      "id": "84b08538-74d0-4fab-8bb9-e1a57fbf1f37",
+      "name": "Parse Form",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// ===== Candidate Jobs: where the automatic (ats) and pasted (form) branches meet =====\n// Input: ONE item { stats, jobs } from Normalize & Filter or Parse Form.\nreturn [$input.first()];\n"
+      },
+      "id": "5349b795-b46e-4228-a93e-33c8ce3ded20",
+      "name": "Candidate Jobs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Settings').first().json.sheet_id }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Jobs"
+        },
+        "options": {}
+      },
+      "id": "05e8e80c-98f3-4f4c-8d2a-0c7b09f64947",
+      "name": "Read Seen Jobs",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1540,
+        100
+      ],
+      "alwaysOutputData": true,
+      "notes": "All job ids we already sent, for dedup across runs."
+    },
+    {
+      "parameters": {
+        "jsCode": "// ===== Select New Jobs: drop ids already in the Jobs tab, rank, pick =====\n// Input: rows of the Jobs tab (or one empty item when the tab has no rows).\nconst s = $('Settings').first().json;\nconst { jobs } = $('Candidate Jobs').first().json;\nconst rows = $input.all().map((i) => i.json).filter((r) => r.id);\nconst seen = new Set(rows.map((r) => String(r.id)));\n\nif (s.source === 'form') {\n  // Pasted on purpose: always use them, but add only the new ones to the Jobs tab.\n  return jobs.slice(0, s.max_jobs).map((j) => ({ json: { ...j, first_seen: s.run_id, already_saved: seen.has(j.id) } }));\n}\n\n// Big employers post the same role once per city (different id, same title):\n// for them, company + title counts as the same job, within a run and across runs.\nconst PER_CITY = new Set(['amazon', 'apple', 'workday']);\nconst roleKey = (j) => (j.company + '|' + j.title).toLowerCase()\n  .replace(/[\\s-]*(haifa|tel[\\s-]?aviv|israel|herzliya|jerusalem|petah[\\s-]?tikva|yokneam|ra'?anana|,)+[\\s-]*/g, ' ').trim();\nconst seenRoles = new Set(rows.map(roleKey));\n\nconst time = (j) => Date.parse(j.posted_at || '') || 0;\nconst fresh = jobs\n  .filter((j) => !seen.has(j.id))\n  .filter((j) => {\n    if (!PER_CITY.has(j.ats)) return true;\n    const k = roleKey(j);\n    if (seenRoles.has(k)) return false;\n    seenRoles.add(k);\n    return true;\n  })\n  .sort((a, b) => (b.is_junior - a.is_junior) || (time(b) - time(a)));\n\nconst want = s.max_jobs + s.detail_spare;\nconst picked = [];\nconst perCompany = {};\nfor (const j of fresh) {\n  if (picked.length >= want) break;\n  if ((perCompany[j.company] || 0) >= s.max_per_company) continue;\n  perCompany[j.company] = (perCompany[j.company] || 0) + 1;\n  picked.push(j);\n}\n// Not enough variety: fill up ignoring the per-company cap.\nfor (const j of fresh) {\n  if (picked.length >= s.min_jobs + s.detail_spare) break;\n  if (!picked.includes(j)) picked.push(j);\n}\n\nreturn picked.map((j) => ({ json: { ...j, first_seen: s.run_id, already_saved: false } }));\n"
+      },
+      "id": "1afcdbf4-a68d-42cf-a380-c65d95a6a18c",
+      "name": "Select New Jobs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        100
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.detail_url || $json.url }}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 300
+            }
+          },
+          "timeout": 30000,
+          "response": {
+            "response": {
+              "responseFormat": "autodetect"
+            }
+          }
+        }
+      },
+      "id": "748dd97d-96bd-466b-900a-91d14ca6e7a2",
+      "name": "Fetch Details",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1980,
+        100
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 3000,
+      "onError": "continueRegularOutput",
+      "notes": "Full description for Workday and Apple jobs (their lists have none). Other jobs already have it; their response is ignored."
+    },
+    {
+      "parameters": {
+        "jsCode": "// ===== Add Details: full description for Workday / Apple jobs, final checks, trim =====\n// Input: one Fetch Details response per picked job (paired back to Select New Jobs).\n// ---------- filter rules (edit here) ----------\r\nconst IL_LOCATION = /\\b(israel|isr|tel[\\s-]?aviv|herzliy?a|haifa|jerusalem|petah?[\\s-]?tikv?a|petach[\\s-]?tikv?a|ra'?anana|be'?er[\\s-]?sheva|ramat[\\s-]?gan|yokneam|caesarea|netanya|rehovot|kfar[\\s-]?saba|hod[\\s-]?hasharon|airport city|or yehuda|bnei[\\s-]?brak|modi'?in|givatayim|holon|rishon|ness ziona|ashdod|kiryat[\\s-]?gat|tel hai)\\b/i;\r\nconst TITLE_INCLUDE = /(software|\\bsw\\b|developer|\\bdev\\b|\\bsde\\b|backend|back[\\s-]end|front[\\s-]?end|full[\\s-]?stack|\\bswe\\b|programmer|algorithms?\\s+(engineer|developer)|embedded|firmware|low[\\s-]level|mobile|android|\\bios\\b|macos|platform engineer|\\bai engineer|מפתח|מהנדס.{0,3}תוכנה)/i;\r\n// Always dropped: QA, SRE/DevOps, support, sales, management, non-software roles.\r\nconst TITLE_EXCLUDE = /(\\bqa\\b|quality|\\btest|tester|testing|automation|\\bsdet\\b|verification|validation|בודק|בדיקות|\\bsre\\b|site reliability|devops|dev ops|devsecops|production engineer|\\bnoc\\b|\\bit\\b|helpdesk|help desk|support|solutions?\\s+(engineer|architect|consultant)|consultant|sales|pre[\\s-]?sales|professional services|analyst|designer|product manager|product owner|project manager|program manager|team lead|tech lead|\\blead\\b|manager|director|head of|\\bvp\\b|chief|recruit|talent|hardware|mechanical|electrical|\\bpcb\\b|\\basic\\b|\\bfpga\\b|\\bvlsi\\b|physical design|threat|researcher|data scientist)/i;\r\n// Dropped only when the title has no clear developer keyword (keeps \"Software Engineer - Cloud Infrastructure\").\r\nconst TITLE_EXCLUDE_SOFT = /(\\bops\\b|operations|finops|infrastructure|\\binfra\\b|reliability|customer|field|implementation|integration engineer|deployment|security engineer|detection engineer|network engineer|\\bdba\\b|data engineer|machine learning engineer)/i;\r\nconst STRONG_SDE = /(software (engineer|developer|development)|\\bsw engineer|developer|\\bsde\\b|backend|back[\\s-]end|front[\\s-]?end|full[\\s-]?stack|\\bswe\\b|מפתח|מהנדס.{0,3}תוכנה)/i;\r\nconst DEPT_EXCLUDE = /(\\bqa\\b|quality|devops|\\bsre\\b|\\bit\\b|support|sales|customer|marketing|finance|legal|people|\\bhr\\b|g&a|operations)/i;\r\nconst SENIOR = /(senior|\\bsr\\b|\\bsr\\.|staff|principal|\\blead\\b|architect|expert|\\biii\\b|\\biv\\b)/i;\r\nconst JUNIOR = /(junior|\\bjr\\b|\\bjr\\.|student|intern\\b|internship|graduate|entry|new grad|\\b20\\d\\d\\b|סטודנט|ג'וניור|\\bi\\b$|\\b1\\b$)/i;\r\nconst MIN_DESCRIPTION = 200;\r\nconst MAX_DESCRIPTION = 6000;\r\n\r\n// ---------- helpers ----------\r\nfunction isSdeTitle(title) {\r\n  if (!TITLE_INCLUDE.test(title) || TITLE_EXCLUDE.test(title)) return false;\r\n  return STRONG_SDE.test(title) || !TITLE_EXCLUDE_SOFT.test(title);\r\n}\r\nfunction decodeEntities(s) {\r\n  return String(s || '')\r\n    .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '\"')\r\n    .replace(/&#39;|&apos;/g, \"'\").replace(/&nbsp;/g, ' ')\r\n    .replace(/&#(\\d+);/g, (_, n) => String.fromCharCode(+n))\r\n    .replace(/&amp;/g, '&');\r\n}\r\nfunction htmlToText(s) {\r\n  let t = decodeEntities(s); // Greenhouse content is entity-escaped HTML\r\n  t = t.replace(/<(script|style)[\\s\\S]*?<\\/\\1>/gi, ' ')\r\n    .replace(/<\\s*(br|\\/p|\\/li|\\/h\\d|\\/div|\\/ul)\\s*\\/?>/gi, '\\n')\r\n    .replace(/<li[^>]*>/gi, '\\n- ')\r\n    .replace(/<[^>]+>/g, ' ');\r\n  t = decodeEntities(t);\r\n  return t.replace(/[ \\t ]+/g, ' ').replace(/ *\\n */g, '\\n').replace(/\\n{3,}/g, '\\n\\n').trim();\r\n}\r\nfunction sha1(msg) {\r\n  const bytes = Array.from(unescape(encodeURIComponent(msg)), c => c.charCodeAt(0));\r\n  const ml = bytes.length * 8;\r\n  bytes.push(0x80);\r\n  while (bytes.length % 64 !== 56) bytes.push(0);\r\n  for (let i = 7; i >= 0; i--) bytes.push(i >= 4 ? 0 : (ml >>> (i * 8)) & 0xff);\r\n  let [h0, h1, h2, h3, h4] = [0x67452301, 0xefcdab89, 0x98badcfe, 0x10325476, 0xc3d2e1f0];\r\n  const rotl = (x, n) => (x << n) | (x >>> (32 - n));\r\n  for (let off = 0; off < bytes.length; off += 64) {\r\n    const w = new Array(80);\r\n    for (let i = 0; i < 16; i++) w[i] = (bytes[off + 4 * i] << 24) | (bytes[off + 4 * i + 1] << 16) | (bytes[off + 4 * i + 2] << 8) | bytes[off + 4 * i + 3];\r\n    for (let i = 16; i < 80; i++) w[i] = rotl(w[i - 3] ^ w[i - 8] ^ w[i - 14] ^ w[i - 16], 1);\r\n    let [a, b, c, d, e] = [h0, h1, h2, h3, h4];\r\n    for (let i = 0; i < 80; i++) {\r\n      const [f, k] = i < 20 ? [(b & c) | (~b & d), 0x5a827999] : i < 40 ? [b ^ c ^ d, 0x6ed9eba1] : i < 60 ? [(b & c) | (b & d) | (c & d), 0x8f1bbcdc] : [b ^ c ^ d, 0xca62c1d6];\r\n      const t = (rotl(a, 5) + f + e + k + w[i]) | 0;\r\n      e = d; d = c; c = rotl(b, 30); b = a; a = t;\r\n    }\r\n    h0 = (h0 + a) | 0; h1 = (h1 + b) | 0; h2 = (h2 + c) | 0; h3 = (h3 + d) | 0; h4 = (h4 + e) | 0;\r\n  }\r\n  return [h0, h1, h2, h3, h4].map(h => (h >>> 0).toString(16).padStart(8, '0')).join('');\r\n}\r\n// Apple pages embed their data as window.__staticRouterHydrationData = JSON.parse(\"...\")\r\nfunction appleData(html) {\r\n  const m = String(html || '').match(/window\\.__staticRouterHydrationData = JSON\\.parse\\((\"(?:[^\"\\\\]|\\\\.)*\")\\)/);\r\n  return m ? JSON.parse(JSON.parse(m[1])).loaderData || {} : {};\r\n}\r\n// Workday \"Posted 3 Days Ago\" / \"Posted Today\" / \"Posted 30+ Days Ago\" -> ISO date\r\nfunction workdayDate(postedOn, runId) {\r\n  const now = Date.parse(runId) || Date.now();\r\n  const s = String(postedOn || '');\r\n  const days = /today/i.test(s) ? 0 : /yesterday/i.test(s) ? 1 : parseInt((s.match(/(\\d+)\\+?\\s*days?/i) || [])[1] || '60', 10);\r\n  return new Date(now - days * 864e5).toISOString();\r\n}\r\n// The HTTP Request node returns non-JSON bodies (Apple's HTML) as { data: \"<text>\" }\r\nconst bodyText = (json) => (typeof json === 'string' ? json : json.data || '');\n\n// ---------- detail responses -> full description ----------\nfunction detailText(json, ats) {\n  if (ats === 'workday') {\n    return htmlToText(json.jobPostingInfo?.jobDescription || '');\n  }\n  if (ats === 'apple') {\n    const j = appleData(bodyText(json)).jobDetails?.jobsData || {};\n    return htmlToText([\n      j.jobSummary, j.description && `Description:<br/>${j.description}`,\n      j.minimumQualifications && `Minimum qualifications:<br/>${j.minimumQualifications}`,\n      j.preferredQualifications && `Preferred qualifications:<br/>${j.preferredQualifications}`,\n    ].filter(Boolean).join('<br/><br/>'));\n  }\n  return '';\n}\n\nconst s = $('Settings').first().json;\nconst out = [];\nconst done = new Set();\nconst items = $input.all();\nfor (let i = 0; i < items.length; i++) {\n  const json = items[i].json;\n  const job = { ...$('Select New Jobs').itemMatching(i).json };\n  if (!job.id || done.has(job.id)) continue;\n  done.add(job.id);\n  if (job.detail_url && !json.error) {\n    let text = '';\n    try { text = detailText(json, job.ats); } catch (e) { text = ''; }\n    if (text.length > job.description.length) job.description = text;\n  }\n  job.description = job.description.slice(0, MAX_DESCRIPTION);\n  if (job.description.length < MIN_DESCRIPTION) continue;\n  // Same role posted once per city (Apple, Amazon): keep one.\n  const key = [job.company, job.title, job.description.slice(0, 500)].join('|').toLowerCase();\n  if (done.has(key)) continue;\n  done.add(key);\n  out.push(job);\n}\nreturn out.slice(0, s.max_jobs).map((j) => ({ json: j }));\n"
+      },
+      "id": "2ee8efb1-4dcd-45a3-88d6-5ffbb66bad5a",
+      "name": "Add Details",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2200,
+        100
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "0896d939-e8ef-4304-9d13-f07a6dbf4d90",
+              "leftValue": "={{ !!$json.id && !$json.already_saved }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "82e1a16d-4b24-4c26-bd5c-91e24306bb56",
+      "name": "New to Jobs Tab?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2420,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Settings').first().json.sheet_id }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Jobs"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "id": "={{ $json.id }}",
+            "title": "={{ $json.title }}",
+            "company": "={{ $json.company }}",
+            "url": "={{ $json.url }}",
+            "source": "={{ $json.source }}",
+            "first_seen": "={{ $json.first_seen }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "title",
+              "displayName": "title",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "company",
+              "displayName": "company",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "url",
+              "displayName": "url",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "source",
+              "displayName": "source",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "first_seen",
+              "displayName": "first_seen",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "ff075d6c-7034-4d65-93c9-0ba8d06acc95",
+      "name": "Save to Jobs Tab",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        2640,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// ===== Sample Jobs: fixed real postings for offline runs and for testing analyze =====\n// No network and no Google Sheets: every run returns the same jobs and nothing is saved.\n// Copied from samples/jobs-sample.json when the workflow was built; rebuild after editing that file.\nconst SAMPLE = [\n  {\n    \"id\": \"1ed94057cf60697c3ff90b2cf4c81f32cb64d0bb\",\n    \"title\": \"Software Engineer Student, Virtual Platforms, Annapurna Labs\",\n    \"company\": \"Amazon\",\n    \"url\": \"https://www.amazon.jobs/en/jobs/10622283/software-engineer-student-virtual-platforms-annapurna-labs\",\n    \"description\": \"Annapurna Labs develops innovative hardware and software for AWS cloud customers. We build custom silicon and the software that powers the world's largest cloud provider, working with amazingly talented engineers in a dynamic, open, and fast-paced environment.\\n\\nOur Virtual Platforms team plays a crucial role in accelerating development by enabling early software development, system-level testing, and architectural exploration — all without the constraints of physical prototypes. We build the simulation models and environments that let software teams start working long before real silicon arrives.\\n\\nWe are looking for a Software Development Student to join us part-time alongside your studies. You will work on real virtual platform models and environments used across the company, writing and testing code, debugging complex hardware-software interactions, and learning how large-scale platforms are designed and brought up from the ground up.\\n\\nYou will be paired with experienced engineers who will mentor you, review your code, and help you grow.\\n\\nKey job responsibilities\\n- Develop and maintain simulation models of hardware components, integrate complex platform environments\\n- Write clean, well-tested code and participate in code reviews\\n- Debug and investigate complex hardware-software interactions\\n- Build tools and automation that improve the team's development and validation flow\\n- Collaborate with software, hardware, and silicon engineers across the group\\n- Available to work part-time (at least 2-3 days per week) alongside studies\\n\\nBasic qualifications:\\n- B.Sc. student in Computer Science, Software Engineering, or a related field, with at least 2 years remaining until graduation. **Please include your academic transcript along with your resume in a single PDF file.\\n\\nPreferred qualifications:\\n- Programming experience in C / C++\\n- Experience with Linux, embedded systems, or low-level programming\\n- Exposure to computer architecture, simulation/modeling, or hardware-software interfaces\\n- Demonstrated early adopter of AI-assisted development tools\\n\\nOur inclusive culture empowers Amazonians to deliver the best results for our customers. If you have a disability and need a workplace accommodation or adjustment during the application and hiring process, including support for the interview or onboarding process, please visit https://amazon.jobs/content/en/how-we-hire/accommodations for more information. If the country/region you’re applying in isn’t listed, please contact your Recruiting Partner.\"\n  },\n  {\n    \"id\": \"abb098d7fabba65d1ed9c44a866b95a6e4a6f459\",\n    \"title\": \"AI Platform Engineer, VibeOps\",\n    \"company\": \"Payoneer\",\n    \"url\": \"https://www.payoneer.com/careers/position/8355124/?gh_jid=8355124\",\n    \"description\": \"About Payoneer\\n\\nFounded in 2005, Payoneer is the global financial platform that removes friction from doing business across borders, with a mission to connect the world’s underserved businesses to a rising global economy. We’re a community with over 2,500 colleagues all over the world, working to serve customers, and partners in over 190 countries and territories.\\n\\nBy taking the complexity out of the financial workflows–including everything from global payments and compliance to multi-currency and workforce management, to providing working capital and business intelligence–we give businesses the tools they need to work efficiently worldwide and grow with confidence.\\n\\nRole summary\\n\\nPayoneer employees use VibeOps to build and ship their own AI-powered apps.\\n\\nYou'll write code, run production, and support users, all at once. Much of the job is about people: most of our users aren't developers, and they work in Payoneer offices around the world.\\n\\nDomain Core AI\\n\\nReports to Head of VibeOps\\n\\nWorks with AI Platform Lead\\n\\nHybrid\\n\\nFull-time\\n\\nWhat you’ll do\\n\\nBuild the platform\\n\\nFeatures in the console, the deployment pipeline, the builder plugins for AI coding tools, and the shared app templates.\\n\\nRun production\\n\\nShare on-call with the AI Platform Lead, handle incidents, and keep the platform reliable and its costs under control.\\n\\nPriority\\n\\nSelf-service\\n\\nCut support tickets as far as possible. Build self-service flows, documentation, and in-product assistants so builders solve problems on their own, then turn whatever still reaches you into a product fix.\\n\\nSupport and onboarding\\n\\nHandle the requests self-service can't cover yet, and onboard new BU teams.\\n\\nGovernance\\n\\nImplement and enforce the platform's governance and security controls (identity, secrets, egress, data handling, and auditability), and fix security findings at the platform level.\\n\\nBackup and resilience\\n\\nOwn backups, disaster recovery, and restore testing for the platform and its apps' data, and make sure a failure never means lost work.\\n\\nWork on the AI layer\\n\\nThe in-product assistants, their prompts, tools, and evaluations, and the feedback loops that improve them.\\n\\nBuild integrations\\n\\nConnect the platform to enterprise identity, data, and internal systems, and give builders safe, standard ways to use them.\\n\\nWho you are\\n\\n- 4+ years building production software, with a background in information systems development and enterprise integrations (APIs, SSO, data flows, and business systems).\\n\\n- Hands-on Cloudflare experience: Workers, D1, R2, KV, and Access, or strong serverless experience elsewhere and the ability to pick up Cloudflare fast.\\n\\n- Strong TypeScript across backend and frontend (React).\\n\\n- Applied AI experience: prompt and context engineering, tool use and agents, and evaluating LLM output. You've shipped at least one AI feature that people use.\\n\\n- Daily, hands-on use of Claude Code, Cursor, or similar AI coding tools, and experience extending them by building plugins, skills, or MCP servers.\\n\\n- CI/CD experience (Azure DevOps is a plus) and solid security fundamentals: authentication and authorization, secrets, and common web vulnerabilities.\\n\\n- Excellent written and spoken English.\\n\\nWhat Could Set You Apart\\n\\n- Experience with Workers for Platforms or an equivalent multi-tenant or agent runtime, such as AWS Bedrock AgentCore or its Azure and GCP counterparts.\\n\\n- Experience supporting non-technical users, or a user-facing support or solutions role.\\n\\n- Hands-on experience implementing compliance controls in a regulated environment (SOX, PCI, or privacy), such as access reviews, audit trails, change management, and evidence for auditors.\\n\\n- Experience with data platforms (for example BigQuery) and data governance.\\n\\nYou’ll thrive in this role if you’re:\\n\\n- Self-taught- You taught yourself most of what you know, and you keep learning.\\n\\n- Responsible- You don't wait for a ticket. You notice problems, fix them, and follow through until they're resolved.\\n\\n- Adaptable- Models, tools, and priorities change every month. You re-plan calmly and keep shipping.\\n\\n- A strong communicator- You can explain a platform limit to a finance analyst on another continent so they come away unblocked. You're patient with beginners.\\n\\n- A team player- In a two-person team, you share the load: you document what you build, hand over cleanly, and cover for your teammate.\\n\\n- Pragmatic- You prefer simple, supportable solutions to clever ones.\\n\\n#LI-CD1\\n\\nThe Payoneer Ways of Working\\n\\nAct as our customer’s partner on the inside\\nLearning what they need and creating what will help them go further.\\n\\nDo it. Own it.\\nBeing fearlessly accountable in everything we do.\\n\\nContinuously improve\\nAlways striving for a higher standard than our last.\\n\\nBuild each other up\\nHelping each other grow, as professionals and people.\\n\\nIf this sounds like a business, a community, and a mission you want to be part of, apply today.\\n\\nWe are committed to providing a diverse and inclusive workplace. Payoneer is an equal opportunity employer, and all qualified applicants will receive consideration for employment no matter your race, color, ancestry, religion, sex, sexual orientation, gender identity, national origin, age, disability status, protected veteran status, or any other characteristic protected by law. If you require reasonable accommodation at any stage of the hiring process, please speak to the recruiter managing the role for any adjustments. Decisions about requests for reasonable accommodation are made on a case-by-case basis.\"\n  },\n  {\n    \"id\": \"1ae1f109e89a5cd0b800f247df2eabc08bd935b1\",\n    \"title\": \"Software Engineer - CTO Office\",\n    \"company\": \"Wiz\",\n    \"url\": \"https://www.wiz.io/careers/job/4650548006/:title?gh_jid=4650548006\",\n    \"description\": \"Come join the organization that is redefining security for the AI era. As one of the fastest-growing startups ever, we enable teams to secure cloud and AI applications by connecting code, cloud, and runtime into a single shared context. Trusted by security teams all over the world, we have a proven track record of success and a culture that values world-class talent. Not to mention, we're now powered by Google , meaning we offer our customers an AI-powered platform that harnesses Google’s Threat Intelligence and Security Operations to better detect, prevent, and respond to threats across all environments, allowing for further innovation.\\n\\nOur Wizards from all over the globe work together to protect the infrastructure of our customers, including over 65% of the Fortune 100, who trust us to scan and secure over 230 billion files daily. We’re honored to be a leading player in a massive and growing market, and we continue to look for exceptional Wizards who are eager to make a significant impact on our team. At Wiz, you’ll have the freedom to think creatively, dream big, and use your full range of skills to contribute to our momentous growth. Come join our team and help us create secure cloud environments that allow even the best companies to move faster, all while having some fun!\\n\\nMinimum Qualifications\\n\\n- 5+ years of software engineering experience, with strong proficiency in Python (or deep backend experience in Go/Java/C++) .\\n\\n- Experience with cloud-based development (AWS, GCP, Azure, Kubernetes, and cloud environment architecture).\\n\\n- Experience delivering real-world impact on products affecting customers.\\n\\n- The ability to learn independently, to be self-driven and goal-oriented.\\n\\nPreferred Qualifications\\n\\n- Experience with microservices-based architecture.\\n\\n- Experience with CI/CD and cloud infra tools -Terraform, CircleCI, GitHub Actions\\n\\n- Familiarity with cybersecurity concepts and threat research domains (e.g., detection engineering, vulnerability research, or malware analysis)\\n\\n- Deep knowledge of OS internals (Windows/Linux) and networking.\\n\\n- Excellent communication and teamwork skills.\\n\\nAbout The Job\\n\\nWe’re looking for a talented Software Engineer to join our Threat Research team under the CTO Office. In this role, you will be the engineering powerhouse of the research group, collaborating closely with security researchers to design and build cloud-native detection engines, automated platforms, and research infrastructure at massive scale.\\n\\nResponsibilities\\n\\n- Design and build scalable, cloud-native detection engines and backend services to process security telemetry across massive cloud workloads.\\n\\n- Collaborate closely with security researchers to take raw attack concepts and POCs from ideation to production-ready systems.\\n\\n- Build and expand research platforms, testing frameworks, and automation pipelines that empower the team to test, validate, and deploy detection logic safely and rapidly.\\n\\n- Analyze, debug, and resolve problems across test, staging, and production environments, moving fast with a strong bias towards action.\\n\\n- Drive engineering best practices, code quality, and security policies to ensure high reliability and performance at scale.\\n\\n- Work with customers in response to requests and questions when needed.\\n\\nApplicants must have the legal right to work in the country where the position is based, without the need for visa sponsorship. This role does not offer visa sponsorship .\\n\\nWiz is an equal opportunity employer. We do not discriminate based upon race, religion, color, national origin, sex (including pregnancy, childbirth, reproductive health decisions, or related medical conditions), sexual orientation, gender identity, gender expression, age, status as a protected veteran, status as an individual with a disability, genetic information, political views or activity, or other applicable legally protected characteristics.\\n\\nBy submitting your application, you acknowledge that Wiz will process your personal data in accordance with Wiz's Privacy Policy.\"\n  },\n  {\n    \"id\": \"b074faf179f8f2153a4c6fb82a11e20595365020\",\n    \"title\": \"Front-End Engineer\",\n    \"company\": \"Via\",\n    \"url\": \"https://job-boards.greenhouse.io/via/jobs/8627735002\",\n    \"description\": \"Via is on a mission to create public transportation systems that provide far greater access to jobs, healthcare, and education. Our platform serves as the technology backbone for modern transit networks, transforming antiquated and siloed public transportation systems into smart, data-driven, and efficient digital networks. With hundreds of agency partners around the world, Via is recognized as the leading transportation technology and service provider globally.\\n\\nAs a Front-End Engineer at Via, you'll be an integral part of one of our engineering teams. You will build the technology powering Via’s Operation Center - the real-time heartbeat of our global service. This is a rare opportunity to own mission-critical systems that shape the daily lives of hundreds of thousands of riders. You will have frontend ownership, working with a sophisticated stack and a team that values high-quality craft. We are looking for a high-agency engineer who leverages modern AI to outpace traditional workflows and is ready to grow into a formal leadership role\\n\\nAbout the Role:\\n\\n- Design and implement user-facing features using React and TypeScript for Via’s Operation Center.\\n\\n- Own the frontend architecture for new components and workflows, ensuring clean, scalable, and maintainable code.\\n\\n- Accelerate development by leveraging modern AI coding tools to optimize your workflow and output.\\n\\n- Collaborate cross-functionally with product managers, designers, and engineers to deliver end-to-end features\\n\\n- Step into leadership by mentoring peers, driving technical decisions, and shaping front-end best practices.\\n\\nAbout You:\\n\\n- Experienced: 4+ years of software engineering experience building complex, modern web applications\\n\\n- You have strong, hands-on experience with FE technologies - React and a deep understanding of JavaScript/TypeScript fundamentals.\\n\\n- High-Agency: You don't just take tickets; you own problems end-to-end and are comfortable navigating ambiguity.\\n\\n- A Team Player: You thrive in cross-functional teams and communicate technical concepts clearly.\\n\\nCompensation and Benefits:\\n\\n- Our product impacts millions of users around the world providing alternative transport solutions that are more: efficient and accessible, changing cities to make them greener.\\n\\n- Competitive compensation package which includes base salary and equity\\n\\n- Health insurance with a discount for family members\\n\\n- Hybrid work and a lovely office situated in the heart of TLV, in Midtown, close to the light rail and train station\\n\\n- Career development and growth opportunities\\n\\n- Other perks: Freefit and other sports lessons, 10bis/Cibus - you choose!, happy hours, team events, communities and many more benefits\\n\\nThere has never been a more exciting time to be on the cutting edge of public mobility. Ready to join the ride?\\n\\nVia is an equal opportunity employer.\"\n  },\n  {\n    \"id\": \"de06cd68687af6301a2ca76483d654fb1c203f84\",\n    \"title\": \"Backend Software Engineer- 2938\",\n    \"company\": \"AppsFlyer\",\n    \"url\": \"https://careers.appsflyer.com/jobs/position/8897823002?gh_jid=8897823002\",\n    \"description\": \"The Data Services group at AppsFlyer is looking for a talented Backend Developer to help shape our next-generation data export solutions.\\nOur mission is to give customers and partners a secure, reliable, and flexible way to get their data.\\nOur core product, DataLocker, delivers data reports on flexible schedules to stores like S3, BigQuery, and Snowflake.\\nThe team also owns the AI Assistant, a conversational assistant built into the AppsFlyer platform, powered by LLMs, multi-agent orchestration, and MCP.\\nOur stack: Scala, Python, PostgreSQL, Spark, Airflow, LLMs, MCP and more.\\nWhat you’ll do\\n\\n- Build and scale backend data export services and pipelines, integrating with various 3rd party vendors and data stores\\n\\n- Build and evolve the AI Assistant backend: agent orchestration, tool integrations over MCP, and secure human-in-the-loop actions on customer data\\n\\n- Own and develop products and features end-to-end, from design to production\\n\\n- Process and deliver massive data volumes reliably, efficiently, and securely\\n\\n- Collaborate with Product Managers and Software Engineers to deliver value to customers\\n\\n- Continuously learn and evaluate new technologies to adapt to ever-growing scale\\n\\nWhat you have\\n\\n- 3+ years of backend development experience\\n\\n- Strong experience in Scala, Java, Python, or a similar language\\n\\n- Experience with cloud platforms (AWS, GCP), data stores and warehouses (such as S3, BigQuery, Snowflake), and access permissions\\n\\n- Hands-on experience with Spark and Airflow, or similar big data and orchestration tools\\n\\n- Experience building and optimizing APIs and data-intensive services on large-scale databases (PostgreSQL preferred)\\n\\n- Hands-on exposure to LLMs (prompting, tool calling) and interest in building AI-powered features\\n\\n- B.Sc. in Computer Science or equivalent\\n\\nBonus points\\n\\n- Experience with large-scale data pipelines and streaming\\n\\n- Experience building LLM-based applications or agents (RAG, agent frameworks, MCP)\\n\\n- Experience with data lake formats (such as Parquet, Delta, Iceberg)\\n\\n- Recommended by an AppsFlyer employee\\n\\nAs a global company operating from 25 offices across 19 countries, we reflect the human mosaic of the diverse and multicultural world in which we live. We ensure equal opportunities for all of our employees and promote the recruitment of diverse talents to our global teams without consideration of race, gender, culture, or sexual orientation. We value and encourage curiosity, diversity, and innovation from all our employees, customers, and partners.\\n“As a Customer Obsessed company, we must first be Employee Obsessed. We need to make sure that we provide the team with the tools and resources they need to go All-In.” Oren Kaniel, CEO (edited)\"\n  },\n  {\n    \"id\": \"eeb67b4683292250610cc5dbf4693c8dfa68df8f\",\n    \"title\": \"Software Engineer - Artifactory\",\n    \"company\": \"JFrog\",\n    \"url\": \"https://join.jfrog.com/job/?job=8344440&gh_jid=8344440\",\n    \"description\": \"At JFrog, we’re reinventing DevOps to help the world’s greatest companies innovate – and we want you along for the ride. This is a special place with a unique combination of brilliance, spirit and just all-around great people. Here, if you’re willing to do more, your career can take off. And since software plays a central role in everyone’s lives, you’ll be part of an important mission. Thousands of customers, including the majority of the Fortune 100, trust JFrog to manage, accelerate, and secure their software delivery from code to production – a concept we call “liquid software.” Wouldn't it be amazing if you could join us on our journey?\\n\\nWe are looking for a hands-on Back-End Engineer to join an innovative and talented R&D team. To join us, you will need to deliver high-quality code using the latest cloud frameworks and technologies.\\n\\nAs a Back-End Engineer at JFrog you will...\\n\\n- Be responsible for all development aspects from design to production of a cloud-native product\\n\\n- Write high-quality, testable, and efficient code in Java\\n\\n- Initiate and promote new ideas for continuous improvement of product functionality\\n\\n- Work closely with team members and product colleagues\\n\\n- Participate in the architecture and development of the JFrog DevOps core products\\n\\n- Design, develop, and maintain back-end services\\n\\n- Write high-quality, clean, efficient, and maintainable code while adhering to best practices and coding standards\\n\\n- Stay up-to-date with industry trends and emerging technologies related to DevOps and the software development lifecycle\\n\\n- Contribute to architectural discussions and design sessions to promote scalability and maintainability\\n\\n- Use AI coding tools to design, implement, test, and review changes, and stay accountable for correctness, security, and operability.\\n\\nTo be a Back-End Engineer at JFrog you need...\\n\\n- 5+ years of Java programming experience\\n\\n- Familiarity with database technologies\\n\\n- Solid architectural understanding of web applications and APIs\\n\\n- Experience with concurrency – big advantage\\n\\n- Experience with production mission-critical systems – advantage\\n\\n- Good exposure to modern DevOps tools like Docker, Kubernetes, Helm, Shell Scripting, CI/CD – advantage\\n\\n- Hands-on experience shipping production changes with AI coding tools such as Cursor or Claude Code.\"\n  },\n  {\n    \"id\": \"a86edd9dfa86d59f4be7ab17209f29e4f6cbee90\",\n    \"title\": \"Software Engineer\",\n    \"company\": \"Nexxen\",\n    \"url\": \"https://jobs.ashbyhq.com/nexxen/2dad7e83-3074-4034-8cf8-16770e0f2514\",\n    \"description\": \"The DSP Apps team builds the backend that powers Nexxen’s demand-side platform. Our services let advertisers and agencies plan, launch and optimize campaigns at global scale, and we’re making those workflows smarter and more autonomous with AI. We’re looking for a Backend Software Engineer to join us. You’ll build high-impact services in Java and Spring Boot and help lead our shift to AI-first engineering, both in how we build software and in what we ship to customers.\\nThis role will be based in the Tel Aviv office, with a hybrid work model.\\n\\nWhat You’ll Do:\\n\\n - Design, build and own backend microservices in Java, Spring and Spring Boot, from design to production\\n\\n - Build AI-powered capabilities into the DSP, including LLM-based features, agents and MCP integrations that change how customers plan and run campaigns\\n\\n - Drive AI enablement across our engineering workflow: use and build AI agents and tooling that speed up coding, code review, testing, ticket grooming and production troubleshooting\\n\\n - Build and run scalable, reliable services on AWS\\n\\n - Own production health: monitor, debug and fix issues at their root cause\\n\\n - Raise the engineering bar through thoughtful code reviews, testing and knowledge sharing\\n   \\n   What You’ll Bring:\\n\\n - 3–5 years of hands-on backend development experience\\n\\n - Strong proficiency in Java, Spring and Spring Boot\\n\\n - Experience designing and building microservices and REST APIs\\n\\n - Hands-on experience with AWS\\n\\n - Solid experience with relational databases and SQL\\n\\n - Real, hands-on use of AI coding tools (Claude Code, Cursor, Copilot or similar) and excitement about AI-first development\\n\\n - Strong debugging and problem-solving skills, and clear communication in English\\n   \\n   Extra Credit If You Bring:\\n\\n - Experience building LLM-powered features, AI agents or MCP servers\\n\\n - Python experience\\n\\n - Ad tech experience (DSP/SSP, programmatic advertising)\\n\\n - Experience with event-driven systems, messaging (Kafka/SQS) and observability tools like Datadog\\n\\n - Experience with CI/CD pipelines (GitLab)\\n\\n\\n\\n \\n\\n #LI-TG1 \\n\\n#LI-HYBRID\\n\\nAt Nexxen, we value our differences, varied experiences, and collective contribution. We know that not everyone takes the same career path, so if you don’t match this job description perfectly, don’t worry! We would rather see your application than risk missing out on your potential to make an impact. \\n\\n\\n\\nFor information about how we handle your personal information please view our Applicant and Candidate Privacy Notice https://nexxen.com/applicant-and-candidate-privacy-notice/\\n\\nImportant Notice from Nexxen: Your Safety Matters\\n\\nAt Nexxen, we care about the well-being of our current and future employees. We are aware of the growing number of online scams and fraudulent job postings, and we urge all job seekers to remain vigilant. Please be advised that Nexxen will never request payment (whether in cash, cryptocurrency, or any other form) as a condition of employment, offer positions that require you to invest in vague or dubious financial schemes, or promote roles that resemble get-rich-quick opportunities. If you receive a suspicious message claiming to be from Nexxen or encounter a questionable job posting associated with our name, please contact us at infosec@nexxen.com to verify its legitimacy. Your trust is important to us. Stay safe and informed.\\n\\nNexxen Fraud Alert and Notice: Protect Yourself from Impersonation and Fraudulent Activity https://nexxen.com/nexxen-fraud-alert-and-notice/\"\n  },\n  {\n    \"id\": \"04ef9598d99f87b458b81f444187da29c765b481\",\n    \"title\": \"Software Engineer\",\n    \"company\": \"Apiiro\",\n    \"url\": \"https://job-boards.greenhouse.io/apiiro/jobs/6670059003\",\n    \"description\": \"What We're About\\n\\nApiiro is the Agentic AppSec Platform built to transform how development teams design, develop, and deliver secure software. Powered by Deep Code Analysis, we give security and engineering teams the risk context they need to ship fast without cutting corners. As pioneers in ASPM, we're not just keeping up with the AI era. We're defining what secure development looks like inside it.\\n\\nAbout the Team\\n\\nOur Engineering team builds the platform that powers Apiiro’s mission: giving development teams the risk context to ship fast and stay secure. We work across a rich technical stack, from deep code analysis engines and AI agents to customer-facing features. We take full ownership of what we build, from architecture to production. We move fast, use AI to amplify how we work, collaborate closely with product and customers, and aren’t afraid to tackle hard problems.\\n\\nWhat You Will Do\\n\\n- Build robust, scalable systems using a mix of languages, frameworks, machine learning models and LLM-based capabilities, taking full ownership of features from idea to live product.\\n\\n- Collaborate directly with customers to understand their needs and integrate valuable insights into your work.\\n\\n- Drive cross-disciplinary initiatives across tech domains, from DevOps and infrastructure to data engineering and full-stack development, expanding your impact company-wide.\\n\\n- Partner with product and research teams to deliver innovative, security capabilities that make a real difference for development teams.\\n\\nWhat You're About\\n\\n- 5+ years of backend or server-side development experience, with a track record of building complex systems from scratch through every phase: architecture, development, and deployment.\\n\\n- A creative problem solver who thrives on tackling tough technical challenges with curiosity and a growth mindset.\\n\\n- Strong ownership mentality: you drive features end-to-end and take pride in the quality of what you ship.\\n\\n- Collaborative and customer-centric: you listen, understand context, and build solutions that truly make a difference.\\n\\n- B.Sc. in Computer Science or equivalent practical experience.\\n\\n- Hands-on experience with AI-assisted development tools or building with LLMs.\\n\\nWhat We Stand For at Apiiro\\n\\nCustomer-First. Our customers are partners, not just clients. We anticipate their needs, go above and beyond to prove business outcomes, and measure our success by theirs.\\n\\nExcellence Mindset. We set the bar high, embrace challenges with curiosity, and never settle. Good enough isn't in our vocabulary.\\n\\nOneTeam. One mission, collective ownership, no silos. Our strength is in how we show up for each other and for our customers.\\n\\nAccountability. We own our actions, our commitments, and our results. Integrity and follow-through are built-in.\\n\\nMost companies react to security. We believe it should be built in from the start. If that mission resonates, let's talk.\"\n  },\n  {\n    \"id\": \"a684f437a3e6a62adf8b5ba5772c99644dfc6ef1\",\n    \"title\": \"Software Engineer\",\n    \"company\": \"Cato Networks\",\n    \"url\": \"https://www.catonetworks.com/careers/careers-post/5024653101?gh_jid=5024653101\",\n    \"description\": \"Cato Networks is the converged network and security cloud for the AI era.\\n\\nAs AI reshapes cybersecurity, enterprises face a dual challenge: unlocking AI’s potential while defending against AI-driven attacks. Cato addresses both through a unified, cloud-native platform, providing the visibility and context to prioritize risks and stop threats in real time across users, applications, data, and AI agents.\\n\\nJoin us as we scale: take on ambitious technological challenges and shape the next generation of enterprise security at a company trusted by thousands of organizations worldwide.\\n\\nWe are looking for a passionate and experienced Software Engineer to join our Networking Group.\\nIn this role, you will play a key part in developing our cloud-based, proprietary networking and security management solutions.\\nYou will also design and implement highly scalable processes for gathering and analyzing real-time network statistics, events, and large-scale data.\\n\\nResponsibilities:\\n\\n- End-to-end backend development: from processing large-scale data to designing efficient microservices.\\n\\n- Develop and enhance high-performance, scalable services.\\n\\n- Improve the reliability, security, and scalability of existing infrastructure.\\n\\n- Work closely with cross-functional teams including Product, Data, Security, and UX.\\n\\n- Research and adopt new technologies to improve our products.\\n\\nRequirements:\\n\\n- 8+ years of hands-on experience in backend development.\\n\\n- Strong expertise in Java, and Spring Boot, (Go - advantage).\\n\\n- Experience with using and implementing RESTful APIs (GraphQL - advantage)\\n\\n- Basic understanding of networking concepts (e.g., TCP/IP, DNS, DHCP, VPN, network protocols).\\n\\n- Deep understanding of Object-Oriented Programming and software engineering principles.\\n\\n- Experience with databases: NoSQL (Elasticsearch, Redis, MongoDB) and relational (MySQL, PostgreSQL).\\n\\n- Familiarity with microservices architecture and technologies (Docker, K8S).\\n\\n- Experience with AWS technologies - advantage\\n\\n- Proven experience in big data applications – advantage.\\n\\n- Experience with FE technologies and JavaScript - advantage (React and TypeScript - big advantage)\\n\\n- Experience working with AI tools such as Claude, codex- advantage\\n\\n- Strong problem-solving skills, self-learning ability, and team collaboration mindset.\\n\\n- B.Sc. in Computer Science or equivalent.\"\n  },\n  {\n    \"id\": \"d977d8dbb599438d1cd492567d069ab344261e19\",\n    \"title\": \"Software Engineer\",\n    \"company\": \"Yotpo\",\n    \"url\": \"https://www.yotpo.com/careers/gid-6879751?gh_jid=6879751\",\n    \"description\": \"Yotpo is leading the next era of trust and loyalty in eCommerce. With AI-powered Reviews and Loyalty solutions, we help brands turn browsers into customers and customers into advocates. Through deep integrations across the eCommerce ecosystem and the trust of over 30,000 global brands, Yotpo delivers seamless omnichannel experiences that increase conversion, strengthen customer relationships, and drive profitable, long-term growth.\\n\\nAs a Software Engineer, you are a core partner in the product team, shaping not just how we build, but what we build. Your mission is to solve meaningful customer problems, turn ideas into production-ready software, and leverage modern AI-native development practices to amplify your impact as an engineer.\\n\\nYou will join a culture of radical end-to-end ownership, where teams deploy to production dozens of times a day. Leveraging a modern technology stack alongside AI-powered development tools, you will build, experiment, and iterate quickly—turning complex technical challenges into products that deliver real customer value.\\n\\nKey Responsibilities\\n\\nAI-Native Software Development: AI is part of how we build software. You will leverage modern AI tools and agentic workflows as part of your daily development process to accelerate implementation, improve code quality, automate repetitive work, and explore technical solutions faster—while applying strong engineering judgment every step of the way.\\n\\nBuilder Mentality: You don't wait for perfect specifications. You take ideas, challenge assumptions, build prototypes when needed, iterate quickly, and turn ambiguous problems into elegant, production-ready solutions.\\n\\nEnd-to-End Ownership: Own your features from idea to production. You build it, you ship it, you monitor it, and continuously improve it—taking full ownership of both customer impact and technical quality.\\n\\nProduct Partnership: Partner closely with Product Managers, Designers, and fellow engineers throughout discovery and delivery. Your technical insights will help shape product decisions before a single line of code is written.\\n\\nWhat You Bring\\n\\nYour Mindset\\n\\nA Builder at Heart: You love creating new things, experimenting with ideas, and turning ambiguity into working software. You proactively identify opportunities, take initiative, and enjoy solving problems that don't come with a predefined solution.\\n\\nProduct Partner: You care as much about the \\\"Why\\\" (Business Value) as the \\\"How\\\" (Implementation). You understand customer problems, challenge assumptions, and make thoughtful technical decisions that maximize impact.\\n\\nAI-Native Engineer: You view AI as a fundamental part of modern software development. You know how to combine AI-powered tools with strong engineering fundamentals to build better software, faster.\\n\\nYour Experience & Qualifications\\n\\nMust Haves\\n\\n- 5+ years of software development experience building production-grade software.\\n\\n- Strong experience with modern backend and/or frontend technologies in large-scale production environments.\\n\\n- Proven track record of owning features or services from design through production.\\n\\n- Demonstrated ability to leverage AI-powered development tools (such as Cursor, GitHub Copilot, Claude Code, or similar) as part of your daily engineering workflow.\\n\\n- Strong software engineering fundamentals, including system design, testing, code reviews, and CI/CD.\\n\\n- Experience working closely with Product, Design, and Engineering teams in fast-paced, collaborative environments.\\n\\n#LI-Hybrid\"\n  }\n];\n\nconst s = $('Settings').first().json;\nconst jobs = SAMPLE.slice(0, s.max_jobs).map((j) => ({ ...j, source: 'sample' }));\nreturn [{ json: { stats: { fetched: SAMPLE.length, failed: [], matched: jobs.length }, jobs } }];\n"
+      },
+      "id": "49b9f1c6-3459-49cd-9b3e-381f41967800",
+      "name": "Sample Jobs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// ===== Build Output: contract 2.1 { run_id, jobs } (+ stats for logging) =====\nconst s = $('Settings').first().json;\nlet stats;\nlet jobs;\nif (s.source === 'sample') {\n  ({ stats, jobs } = $('Sample Jobs').first().json);\n} else {\n  stats = $('Candidate Jobs').first().json.stats;\n  jobs = $('Add Details').all().map((i) => i.json).filter((j) => j.id);\n}\njobs = jobs.map(({ id, title, company, url, source, description }) => ({ id, title, company, url, source, description }));\n\nreturn [{ json: { run_id: s.run_id, jobs, stats: { source: s.source, ...stats, new_jobs: jobs.length } } }];\n"
+      },
+      "id": "cd2a0d6c-1de3-47fb-9872-5df31f4fb48c",
+      "name": "Build Output",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2860,
+        180
+      ],
+      "executeOnce": true
+    }
+  ],
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Manual Trigger (testing)": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Job Form": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Which Source?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Which Source?": {
+      "main": [
+        [
+          {
+            "node": "Companies",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Parse Form",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Sample Jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Companies": {
+      "main": [
+        [
+          {
+            "node": "Fetch Job Lists",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Job Lists": {
+      "main": [
+        [
+          {
+            "node": "Normalize & Filter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize & Filter": {
+      "main": [
+        [
+          {
+            "node": "Candidate Jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Form": {
+      "main": [
+        [
+          {
+            "node": "Candidate Jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Candidate Jobs": {
+      "main": [
+        [
+          {
+            "node": "Read Seen Jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Seen Jobs": {
+      "main": [
+        [
+          {
+            "node": "Select New Jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Select New Jobs": {
+      "main": [
+        [
+          {
+            "node": "Fetch Details",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Details": {
+      "main": [
+        [
+          {
+            "node": "Add Details",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add Details": {
+      "main": [
+        [
+          {
+            "node": "New to Jobs Tab?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "New to Jobs Tab?": {
+      "main": [
+        [
+          {
+            "node": "Save to Jobs Tab",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Output",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save to Jobs Tab": {
+      "main": [
+        [
+          {
+            "node": "Build Output",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sample Jobs": {
+      "main": [
+        [
+          {
+            "node": "Build Output",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Jerusalem"
+  },
+  "active": false,
+  "tags": []
+}

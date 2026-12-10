@@ -47,14 +47,18 @@ Each sub-workflow starts with the **"When Executed by Another Workflow"** trigge
       "title": "Junior Backend Developer",
       "company": "Acme",
       "url": "https://...",
-      "source": "rss | form | sample",
+      "source": "ats | form | sample",
       "description": "plain text, HTML stripped, max ~6000 chars"
     }
-  ]
+  ],
+  "stats": { "fetched": 1332, "matched": 24, "new_jobs": 10, "failed": [] }
 }
 ```
 
-Rules: 5–10 jobs per run · no duplicates (by `id`) · `description` never empty · plain text only.
+Rules: 5–10 jobs per run · no duplicates (by `id`) · `description` never empty · plain text only · `jobs` may be `[]` when nothing new was found (main's guard handles it) · `stats` is for logging only, don't depend on its shape.
+`source: "ats"` replaced `"rss"`: Israeli job RSS feeds are dead, so jobs come from companies' public job-board APIs (see README → Job sources).
+
+**Input** (what `main.json` passes; everything optional): `{ "run_id": "...", "source": "ats" | "sample" | "form" }`. Default `ats` = live jobs. `sample` = the 10 fixed jobs from `samples/jobs-sample.json` (offline, no Sheets, same every run; use it while developing `analyze`). `form` also takes `postings` (pasted text, postings separated by `---`), `company` and `url`.
 
 ### 2.2 `analyze` → `report`
 
@@ -98,13 +102,15 @@ Rules: `skills` sorted by `count` desc · `category` ∈ `language | framework |
 **Owns:** `workflows/collect-jobs.json`, `workflows/report.json`, `templates/email.html`, the Sheet structure.
 
 ### A1. Job collection (`collect-jobs.json`)
-- [ ] **Automatic source:** RSS Read node on 1–3 job feeds (e.g. a job board that offers RSS, or a Google Alerts → RSS feed for "junior developer Israel"). Write down which feeds you picked and why (for the README).
-- [ ] **Manual source:** n8n **Form Trigger** with a textarea for pasting 1–10 job descriptions (split on a separator such as `---`) and an optional URL field. This is the backup if RSS is thin, and it's good for the demo.
-- [ ] **Sample source:** a branch that loads `samples/*.json`, so the whole pipeline can run offline.
-- [ ] **Normalize:** Code node that strips HTML, trims whitespace, cuts the description at ~6000 chars, builds `id` (hash of URL, or of title+company if there's no URL).
-- [ ] **Filter:** drop items with an empty or very short description (< 200 chars).
-- [ ] **Dedup:** **Remove Duplicates** node (with the option to remove items processed in previous executions) and/or a lookup against the `Jobs` tab. Append new jobs to `Jobs`.
-- [ ] **Limit** to 10 jobs; aggregate into one item shaped like contract 2.1.
+- [x] **Automatic source:** public careers-page APIs of 32 enabled companies in `config/companies.json`: Israeli startups (Greenhouse, Lever, Ashby, Comeet) plus Amazon and Apple. Workday employers (NVIDIA, Intel …) are listed but disabled, because Workday blocks our n8n with 429. Filtered to SDE roles in Israel (no QA / SRE / DevOps). Replaces RSS: no working Israeli job RSS feeds exist, and AllJobs/Drushim have no free API. Details in README → Job sources.
+- [x] **Manual source:** `Job Form` (n8n Form Trigger): textarea for pasting 1–10 job postings split on `---`, optional Company and URL fields. Pasted jobs skip the SDE filters, are always returned, and only new ones go to the `Jobs` tab. Backup for thin weeks, and good for the demo.
+- [x] **Sample source:** `Sample Jobs` node with the 10 postings from `samples/jobs-sample.json` (embedded, because n8n in Docker can't read repo files). Run with `{ "source": "sample" }`: offline, no Sheets, same output every run.
+- [x] **Normalize:** Code node that strips HTML, trims whitespace, cuts the description at ~6000 chars, builds `id` (SHA-1 of URL, or of title+company if there's no URL).
+- [x] **Filter:** drop items with an empty or very short description (< 200 chars).
+- [x] **Dedup:** lookup against the `Jobs` tab, then append the picked jobs to `Jobs`. (Not the Remove Duplicates node: it marks every item it sees as "seen", including the ones the 10-job limit then throws away, so those would never be sent.)
+- [x] **Limit** to 10 jobs; aggregate into one item shaped like contract 2.1.
+- [x] Wire the Form and Sample branches in: `Settings` picks the source, `Which Source?` routes it; form jobs join at `Candidate Jobs`, sample jobs go straight to `Build Output`.
+- [x] Verified with the real Google Sheet (10.12): run 2 read run 1's rows from `Jobs` and returned 10 new jobs, 0 repeats.
 
 **Done when:** running it alone outputs valid JSON per 2.1, and running it twice in a row doesn't return the same jobs again.
 
@@ -164,7 +170,7 @@ Rules: `skills` sorted by `count` desc · `category` ∈ `language | framework |
 ### S1. Day-1 kickoff (together, ~30 min)
 - [ ] Confirm with Liraz whether joint submissions are allowed (if not, each person submits separately with their own CV, run and video).
 - [ ] Agree on the contracts above, fill in owners.
-- [ ] Collect **8–10 real job postings** into `samples/jobs-sample.json` (format per 2.1, `source: "sample"`).
+- [x] Collect **8–10 real job postings** into `samples/jobs-sample.json` (format per 2.1, `source: "sample"`). Done: 10 SDE postings from 10 companies, taken from the live sources on 9.12.
 - [ ] Track B writes a **hand-made** `samples/analyze-output.json` (format per 2.2) right away, so Track A isn't blocked waiting for the AI core.
 
 ### S2. Integration (end of day 2)
