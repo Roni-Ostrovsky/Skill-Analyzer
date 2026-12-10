@@ -115,14 +115,15 @@ Rules: `skills` sorted by `count` desc · `category` ∈ `language | framework |
 **Done when:** running it alone outputs valid JSON per 2.1, and running it twice in a row doesn't return the same jobs again.
 
 ### A2. Storage + delivery (`report.json`)
-- [ ] Input: contract 2.2 (develop against pinned sample data from Track B's `samples/analyze-output.json`).
-- [ ] **Skills upsert:** Google Sheets "Append or Update Row" matched on `skill`. Update `last_count`, `total_count += count`, `last_seen`, `in_cv`. Set `status = learning` **only for new rows**, never overwrite an existing status.
-- [ ] **Plans append:** one row per `focus` item.
-- [ ] **Email:** build HTML from `templates/email.html`:
+- [x] Input: contract 2.2, validated in `Settings`. A manual run uses Track B's `samples/analyze-output.json` (built into the node).
+- [x] **Skills upsert:** new skills appended, known skills updated (matched on `skill`, count columns only) instead of one "Append or Update Row", so `status`/`notes` can never be blanked. Re-run guard on `run_id` via the `Plans` tab. Update `last_count`, `total_count += count`, `last_seen`, `in_cv`. Set `status = learning` **only for new rows**, never overwrite an existing status.
+- [x] **Plans append:** one row per `focus` item.
+- [x] **Email:** build HTML from `templates/email.html`:
   - Subject: `Skill Analyzer — week of <date>: <skill1>, <skill2>, <skill3>`
   - Sections: intro (`summary`) · **Top 3 hot skills this week** (with counts) · focus skills with topics + resources + project idea · **this week's task** · link to the Sheet.
   - Must look fine on mobile and in Gmail dark mode (inline CSS, simple table layout).
-- [ ] Gmail node, `Send`, email type HTML, recipient read from a single config value (not hardcoded in several places).
+- [x] Gmail node, `Send`, email type HTML, recipient read from a single config value (not hardcoded in several places).
+- [x] Verified on the real Sheet + Gmail (10.12): run 1 added 18 skills + 3 plans and sent the email; after setting Docker to `done` by hand, run 2 updated the counts (Docker 6 → 12), kept `status`/`notes`, and sent the email again.
 
 **Done when:** feeding the sample analysis output creates or updates the right rows without touching `status`, and a well-formatted email arrives.
 

@@ -1,5 +1,7 @@
 # Skill Analyzer
 
+To run your own copy (Google Cloud, Sheet, credentials, CV and the values to change), see [SETUP.md](SETUP.md).
+
 ## Job sources (`workflows/collect-jobs.json`)
 
 `collect-jobs` gets its jobs from one of three sources. `Settings` picks the source and the `Which Source?` switch routes the run:
@@ -72,3 +74,23 @@ NVIDIA, Intel, Cisco and the other Workday companies are in `config/companies.js
 - Google, Microsoft and Meta are not included. Google has no public API (only HTML pages), Microsoft's careers API refused our requests ("Please try again later"), and Meta uses a private GraphQL API.
 - Companies on other custom career sites (Check Point, Wix, monday.com, Mobileye …) are not covered.
 - Junior-labelled postings are rare outside Amazon and Apple.
+
+## Report (`workflows/report.json`)
+
+Takes the analysis from `analyze` (contract 2.2), updates the Google Sheet and emails the weekly plan.
+
+**Steps:**
+1. `Settings`: Sheet ID, recipient and time zone, each in one place. It checks the input against contract 2.2 and stops with a clear error if the input is broken. A manual run with no input uses the sample analysis built into the node.
+2. `Read Plans` + `Read Skills` → `Plan Sheet Changes` works out every change in code:
+   - **New skill:** appended to `Skills` with `first_seen`, and `status = learning`.
+   - **Known skill:** `Update Known Skills` (matched on `skill`) writes only `last_count`, `total_count` (old + this week), `last_seen` and `in_cv`. **`status` and `notes` are never written**, so your own progress notes survive every run.
+   - **Plans:** one row per focus skill (`topics` joined with `; `).
+   - **Re-run guard:** if `Plans` already has rows for this `run_id`, nothing is written again (otherwise `total_count` would double). The email is still sent.
+3. `Build Email` fills `templates/email.html`: summary, top 3 hot skills with counts and a CV badge, each focus skill with topics, resources and a project idea, this week's task, and a button to the Sheet. All styles are inline and the layout is a single 600 px table, so it works in Gmail on mobile. Every value is HTML-escaped, and only `http(s)` links are kept.
+4. `Send Email` (Gmail), then `Report Summary` returns what was added, updated and sent.
+
+**Setup:** the `Skills` and `Plans` tabs need their header rows (WORK_SPLIT 2.3). Put the Sheet ID and the recipient in `Settings`, the Google Sheets credential on the four Sheets nodes, and a Gmail OAuth2 credential on `Send Email`.
+
+The workflow holds a copy of `templates/email.html` (n8n in Docker can't read repo files). After editing the template, paste it into `Build Email` too.
+
+Workflow ids: `collect-jobs` = `SkillAnalyzColl0`, `report` = `SkillAnalyzRprt0`, the ids `main.json` calls. Importing the JSON files keeps them. If a workflow was imported earlier with another id, re-select it in main's Execute Workflow node.

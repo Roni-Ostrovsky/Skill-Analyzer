@@ -1,0 +1,645 @@
+{
+  "id": "SkillAnalyzRprt0",
+  "name": "report",
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "id": "a471a1c8-8c1a-4a0c-b9ec-e32475f97b81",
+      "name": "When Executed by Another Workflow",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "79af971d-ac8f-43ae-9a90-72d8ee050db1",
+      "name": "Manual Trigger (testing)",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        200
+      ],
+      "notes": "Runs with the sample analysis built into Settings."
+    },
+    {
+      "parameters": {
+        "jsCode": "// ===== Settings: the only place to change config for this workflow =====\nconst SHEET_ID = 'PASTE_GOOGLE_SHEET_ID_HERE';   // same spreadsheet as collect-jobs\nconst RECIPIENT = 'PASTE_YOUR_EMAIL_HERE';        // who gets the weekly email\nconst TIMEZONE = 'Asia/Jerusalem';\n\n// Contract 2.2 from analyze. A manual test run (empty input) uses Roni's sample instead.\nconst SAMPLE_ANALYSIS = {\n  \"run_id\": \"2026-12-09T09:00:00Z\",\n  \"jobs_analyzed\": 8,\n  \"skills\": [\n    {\n      \"name\": \"Docker\",\n      \"category\": \"tool\",\n      \"count\": 6,\n      \"share\": 0.75,\n      \"in_cv\": false\n    },\n    {\n      \"name\": \"Python\",\n      \"category\": \"language\",\n      \"count\": 6,\n      \"share\": 0.75,\n      \"in_cv\": true\n    },\n    {\n      \"name\": \"SQL\",\n      \"category\": \"language\",\n      \"count\": 6,\n      \"share\": 0.75,\n      \"in_cv\": true\n    },\n    {\n      \"name\": \"Git\",\n      \"category\": \"tool\",\n      \"count\": 5,\n      \"share\": 0.63,\n      \"in_cv\": true\n    },\n    {\n      \"name\": \"REST APIs\",\n      \"category\": \"concept\",\n      \"count\": 5,\n      \"share\": 0.63,\n      \"in_cv\": true\n    },\n    {\n      \"name\": \"AWS\",\n      \"category\": \"cloud\",\n      \"count\": 4,\n      \"share\": 0.5,\n      \"in_cv\": false\n    },\n    {\n      \"name\": \"JavaScript\",\n      \"category\": \"language\",\n      \"count\": 4,\n      \"share\": 0.5,\n      \"in_cv\": true\n    },\n    {\n      \"name\": \"CI/CD\",\n      \"category\": \"concept\",\n      \"count\": 3,\n      \"share\": 0.38,\n      \"in_cv\": false\n    },\n    {\n      \"name\": \"English\",\n      \"category\": \"soft\",\n      \"count\": 3,\n      \"share\": 0.38,\n      \"in_cv\": true\n    },\n    {\n      \"name\": \"Kubernetes\",\n      \"category\": \"tool\",\n      \"count\": 3,\n      \"share\": 0.38,\n      \"in_cv\": false\n    },\n    {\n      \"name\": \"PostgreSQL\",\n      \"category\": \"tool\",\n      \"count\": 3,\n      \"share\": 0.38,\n      \"in_cv\": false\n    },\n    {\n      \"name\": \"Linux\",\n      \"category\": \"tool\",\n      \"count\": 2,\n      \"share\": 0.25,\n      \"in_cv\": true\n    },\n    {\n      \"name\": \"Node.js\",\n      \"category\": \"framework\",\n      \"count\": 2,\n      \"share\": 0.25,\n      \"in_cv\": false\n    },\n    {\n      \"name\": \"React\",\n      \"category\": \"framework\",\n      \"count\": 2,\n      \"share\": 0.25,\n      \"in_cv\": true\n    },\n    {\n      \"name\": \"Teamwork\",\n      \"category\": \"soft\",\n      \"count\": 2,\n      \"share\": 0.25,\n      \"in_cv\": true\n    },\n    {\n      \"name\": \"Microservices\",\n      \"category\": \"concept\",\n      \"count\": 1,\n      \"share\": 0.13,\n      \"in_cv\": false\n    },\n    {\n      \"name\": \"TypeScript\",\n      \"category\": \"language\",\n      \"count\": 1,\n      \"share\": 0.13,\n      \"in_cv\": false\n    },\n    {\n      \"name\": \"Unit Testing\",\n      \"category\": \"concept\",\n      \"count\": 1,\n      \"share\": 0.13,\n      \"in_cv\": true\n    }\n  ],\n  \"focus\": [\n    {\n      \"skill\": \"Docker\",\n      \"why\": \"Appears in 6/8 postings and is missing from the CV\",\n      \"topics\": [\n        \"Images vs containers\",\n        \"Writing a Dockerfile\",\n        \"Volumes and port mapping\",\n        \"docker compose for an app + database\"\n      ],\n      \"resources\": [\n        {\n          \"title\": \"Docker: Get started\",\n          \"url\": \"https://docs.docker.com/get-started/\"\n        },\n        {\n          \"title\": \"Docker Compose overview\",\n          \"url\": \"https://docs.docker.com/compose/\"\n        }\n      ],\n      \"project_idea\": \"Containerize your Flask course project with a Dockerfile and a compose file that also starts PostgreSQL\"\n    },\n    {\n      \"skill\": \"AWS\",\n      \"why\": \"Appears in 4/8 postings and is missing from the CV\",\n      \"topics\": [\n        \"IAM users and roles\",\n        \"EC2 basics\",\n        \"S3 buckets\",\n        \"Deploying a container to AWS\"\n      ],\n      \"resources\": [\n        {\n          \"title\": \"AWS Skill Builder: Cloud Practitioner Essentials\",\n          \"url\": \"https://skillbuilder.aws/\"\n        },\n        {\n          \"title\": \"AWS free tier deploy flask app tutorial\",\n          \"url\": \"https://www.google.com/search?q=AWS%20free%20tier%20deploy%20flask%20app%20tutorial\"\n        }\n      ],\n      \"project_idea\": \"Deploy the containerized Flask project to an AWS free-tier instance and store uploads in S3\"\n    },\n    {\n      \"skill\": \"PostgreSQL\",\n      \"why\": \"Appears in 3/8 postings; the CV shows SQL but not PostgreSQL\",\n      \"topics\": [\n        \"psql and basic administration\",\n        \"Indexes and EXPLAIN\",\n        \"Connecting from Python with psycopg\"\n      ],\n      \"resources\": [\n        {\n          \"title\": \"PostgreSQL Tutorial (official docs)\",\n          \"url\": \"https://www.postgresql.org/docs/current/tutorial.html\"\n        }\n      ],\n      \"project_idea\": \"Move the Flask project's database from SQLite to PostgreSQL and add two indexes for its slowest queries\"\n    }\n  ],\n  \"weekly_task\": \"Write a Dockerfile and a docker-compose.yml for your Flask course project (app + PostgreSQL), check that `docker compose up` runs it locally, and push both files to GitHub\",\n  \"summary\": \"This week 8 junior developer postings were analyzed. Python, SQL and Docker are the most requested skills, each appearing in 6 of 8 postings. You already have Python and SQL, so the plan focuses on Docker first, then AWS and PostgreSQL, which together cover most of the remaining gaps.\"\n};\n\nif (SHEET_ID.startsWith('PASTE_')) throw new Error('Settings: paste the Google Sheet ID into SHEET_ID');\nif (RECIPIENT.startsWith('PASTE_')) throw new Error('Settings: put the recipient email address into RECIPIENT');\n\nconst input = $input.first()?.json || {};\nconst isTestRun = Object.keys(input).length === 0;\nconst analysis = isTestRun ? { ...SAMPLE_ANALYSIS, run_id: new Date().toISOString() } : input;\n\n// Fail loudly on a broken contract instead of writing half a report.\nconst problems = [];\nif (!analysis.run_id) problems.push('run_id missing');\nif (!Array.isArray(analysis.skills)) problems.push('skills is not a list');\nif (!Array.isArray(analysis.focus) || analysis.focus.length < 1) problems.push('focus is empty');\nfor (const s of Array.isArray(analysis.skills) ? analysis.skills : []) if (!s.name || typeof s.count !== 'number') problems.push('bad skill ' + JSON.stringify(s).slice(0, 80));\nfor (const f of Array.isArray(analysis.focus) ? analysis.focus : []) if (!f.skill) problems.push('focus item without skill');\nif (problems.length) throw new Error('report got invalid analysis (contract 2.2): ' + problems.slice(0, 5).join('; '));\n\nconst runDate = new Date(analysis.run_id).toLocaleDateString('en-CA', { timeZone: TIMEZONE }); // YYYY-MM-DD\nreturn [{\n  json: {\n    sheet_id: SHEET_ID,\n    sheet_url: 'https://docs.google.com/spreadsheets/d/' + SHEET_ID + '/edit',\n    recipient: RECIPIENT,\n    timezone: TIMEZONE,\n    run_date: runDate,\n    test_run: isTestRun,\n    analysis,\n  },\n}];\n"
+      },
+      "id": "634fb927-ec2e-4c95-a3c5-b4932238414b",
+      "name": "Settings",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Settings').first().json.sheet_id }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Plans"
+        },
+        "options": {}
+      },
+      "id": "e201f8d8-5e19-4cbf-972a-6a044a32cd71",
+      "name": "Read Plans",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        440,
+        100
+      ],
+      "alwaysOutputData": true,
+      "executeOnce": true,
+      "notes": "To see whether this run_id was already written (re-run guard)."
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Settings').first().json.sheet_id }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Skills"
+        },
+        "options": {}
+      },
+      "id": "a8878d8b-13de-477e-8c09-abf834d7f033",
+      "name": "Read Skills",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        660,
+        100
+      ],
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// ===== Plan Sheet Changes: what to add/update in Skills and Plans =====\n// Skills: new skill -> append with status \"learning\"; known skill -> update counts only.\n// status and notes are never written for known skills (the user edits them by hand).\n// Re-run guard: if Plans already has rows for this run_id, the Sheets were updated already,\n// so nothing is written again (total_count would double). The email is still sent.\nconst s = $('Settings').first().json;\nconst a = s.analysis;\nconst planRows = $('Read Plans').all().map((i) => i.json).filter((r) => r.run_id);\nconst skillRows = $('Read Skills').all().map((i) => i.json).filter((r) => r.skill);\nconst alreadyDone = planRows.some((r) => String(r.run_id) === String(a.run_id));\n\nconst known = new Map(skillRows.map((r) => [String(r.skill).trim().toLowerCase(), r]));\nconst add = [];\nconst update = [];\nconst done = new Set();\nfor (const sk of a.skills) {\n  const key = String(sk.name).trim().toLowerCase();\n  if (done.has(key)) continue; // same skill twice in one analysis: keep the first\n  done.add(key);\n  const row = known.get(key);\n  if (row) {\n    update.push({\n      skill: row.skill, // exact text of the existing row, so the update matches it\n      last_count: sk.count,\n      total_count: (Number(row.total_count) || 0) + sk.count,\n      last_seen: s.run_date,\n      in_cv: !!sk.in_cv,\n    });\n  } else {\n    add.push({\n      skill: sk.name, category: sk.category || '', last_count: sk.count, total_count: sk.count,\n      first_seen: s.run_date, last_seen: s.run_date, in_cv: !!sk.in_cv, status: 'learning', notes: '',\n    });\n  }\n}\nconst plans = a.focus.map((f) => ({\n  run_id: a.run_id,\n  skill: f.skill,\n  why: f.why || '',\n  topics: (f.topics || []).join('; '),\n  project_idea: f.project_idea || '',\n  weekly_task: a.weekly_task || '',\n}));\n\nreturn [{\n  json: alreadyDone\n    ? { already_done: true, add: [], update: [], plans: [] }\n    : { already_done: false, add, update, plans },\n}];\n"
+      },
+      "id": "6988555c-c635-4185-a95a-9098f61b2beb",
+      "name": "Plan Sheet Changes",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        100
+      ],
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// ===== Rows for the next Google Sheets step (none = the step is skipped) =====\nreturn $('Plan Sheet Changes').first().json.add.map((r) => ({ json: r }));\n"
+      },
+      "id": "a7904f8c-3b21-4ba5-bd94-cfc8d5b70b8e",
+      "name": "New Skills",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        -200
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Settings').first().json.sheet_id }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Skills"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "skill": "={{ $json.skill }}",
+            "category": "={{ $json.category }}",
+            "last_count": "={{ $json.last_count }}",
+            "total_count": "={{ $json.total_count }}",
+            "first_seen": "={{ $json.first_seen }}",
+            "last_seen": "={{ $json.last_seen }}",
+            "in_cv": "={{ $json.in_cv }}",
+            "status": "={{ $json.status }}",
+            "notes": "={{ $json.notes }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "skill",
+              "displayName": "skill",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "category",
+              "displayName": "category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "last_count",
+              "displayName": "last_count",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "total_count",
+              "displayName": "total_count",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "first_seen",
+              "displayName": "first_seen",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "last_seen",
+              "displayName": "last_seen",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "in_cv",
+              "displayName": "in_cv",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "notes",
+              "displayName": "notes",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "6cd0a440-7dae-4380-84d3-ec0d030dc78a",
+      "name": "Append New Skills",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1320,
+        -200
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// ===== Rows for the next Google Sheets step (none = the step is skipped) =====\nreturn $('Plan Sheet Changes').first().json.update.map((r) => ({ json: r }));\n"
+      },
+      "id": "dd741099-2e3f-4dfb-b32d-67886dbb05eb",
+      "name": "Known Skills",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        -50
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Settings').first().json.sheet_id }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Skills"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "skill": "={{ $json.skill }}",
+            "last_count": "={{ $json.last_count }}",
+            "total_count": "={{ $json.total_count }}",
+            "last_seen": "={{ $json.last_seen }}",
+            "in_cv": "={{ $json.in_cv }}"
+          },
+          "matchingColumns": [
+            "skill"
+          ],
+          "schema": [
+            {
+              "id": "skill",
+              "displayName": "skill",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "last_count",
+              "displayName": "last_count",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "total_count",
+              "displayName": "total_count",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "last_seen",
+              "displayName": "last_seen",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "in_cv",
+              "displayName": "in_cv",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a28bb609-7f6d-4b1e-ba4b-99ce6c4bdf41",
+      "name": "Update Known Skills",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1320,
+        -50
+      ],
+      "notes": "Matched on skill. Writes only the count columns: status and notes stay as the user left them."
+    },
+    {
+      "parameters": {
+        "jsCode": "// ===== Rows for the next Google Sheets step (none = the step is skipped) =====\nreturn $('Plan Sheet Changes').first().json.plans.map((r) => ({ json: r }));\n"
+      },
+      "id": "5ef847da-8e8b-48be-bedf-d0436307297c",
+      "name": "Plan Rows",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Settings').first().json.sheet_id }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Plans"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "run_id": "={{ $json.run_id }}",
+            "skill": "={{ $json.skill }}",
+            "why": "={{ $json.why }}",
+            "topics": "={{ $json.topics }}",
+            "project_idea": "={{ $json.project_idea }}",
+            "weekly_task": "={{ $json.weekly_task }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "run_id",
+              "displayName": "run_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "skill",
+              "displayName": "skill",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "why",
+              "displayName": "why",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "topics",
+              "displayName": "topics",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "project_idea",
+              "displayName": "project_idea",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "weekly_task",
+              "displayName": "weekly_task",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "71e9520b-70b3-45af-a6ef-9261aeba2bd6",
+      "name": "Append Plans",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1320,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// ===== Build Email: fill templates/email.html with the analysis =====\nconst TEMPLATE = \"<!DOCTYPE html>\\n<html lang=\\\"en\\\">\\n<head>\\n<meta charset=\\\"utf-8\\\">\\n<meta name=\\\"viewport\\\" content=\\\"width=device-width, initial-scale=1\\\">\\n<meta name=\\\"color-scheme\\\" content=\\\"light dark\\\">\\n<meta name=\\\"supported-color-schemes\\\" content=\\\"light dark\\\">\\n<title>{{subject}}</title>\\n</head>\\n<body style=\\\"margin:0;padding:0;background-color:#eef1f5;\\\">\\n<table role=\\\"presentation\\\" width=\\\"100%\\\" cellpadding=\\\"0\\\" cellspacing=\\\"0\\\" border=\\\"0\\\" style=\\\"background-color:#eef1f5;\\\">\\n<tr><td align=\\\"center\\\" style=\\\"padding:16px 8px;\\\">\\n<table role=\\\"presentation\\\" width=\\\"100%\\\" cellpadding=\\\"0\\\" cellspacing=\\\"0\\\" border=\\\"0\\\" style=\\\"max-width:600px;background-color:#ffffff;border-radius:10px;font-family:Arial,Helvetica,sans-serif;color:#1f2937;\\\">\\n\\n<tr><td style=\\\"padding:24px 24px 4px 24px;\\\">\\n  <div style=\\\"font-size:13px;color:#4b5563;\\\">Skill Analyzer &middot; week of {{week}}</div>\\n  <h1 style=\\\"margin:6px 0 0 0;font-size:22px;line-height:1.3;color:#111827;\\\">Your weekly skill report</h1>\\n</td></tr>\\n\\n<tr><td style=\\\"padding:12px 24px 8px 24px;font-size:15px;line-height:1.55;color:#1f2937;\\\">{{summary}}</td></tr>\\n\\n<tr><td style=\\\"padding:16px 24px 0 24px;\\\">\\n  <h2 style=\\\"margin:0 0 8px 0;font-size:17px;color:#111827;\\\">Top 3 hot skills this week</h2>\\n  <table role=\\\"presentation\\\" width=\\\"100%\\\" cellpadding=\\\"0\\\" cellspacing=\\\"0\\\" border=\\\"0\\\">{{top_skill_rows}}</table>\\n  <div style=\\\"font-size:12px;color:#4b5563;padding-top:6px;\\\">Based on {{jobs_analyzed}} new junior developer postings in Israel.</div>\\n</td></tr>\\n\\n<tr><td style=\\\"padding:20px 24px 0 24px;\\\">\\n  <h2 style=\\\"margin:0 0 4px 0;font-size:17px;color:#111827;\\\">What to learn next</h2>\\n  {{focus_blocks}}\\n</td></tr>\\n\\n<tr><td style=\\\"padding:20px 24px 0 24px;\\\">\\n  <h2 style=\\\"margin:0 0 8px 0;font-size:17px;color:#111827;\\\">This week's task</h2>\\n  <table role=\\\"presentation\\\" width=\\\"100%\\\" cellpadding=\\\"0\\\" cellspacing=\\\"0\\\" border=\\\"0\\\"><tr>\\n    <td style=\\\"background-color:#e8f0fe;border-left:4px solid #1a56db;padding:12px 14px;font-size:15px;line-height:1.5;color:#111827;\\\">{{weekly_task}}</td>\\n  </tr></table>\\n</td></tr>\\n\\n<tr><td style=\\\"padding:24px 24px 24px 24px;\\\">\\n  <table role=\\\"presentation\\\" cellpadding=\\\"0\\\" cellspacing=\\\"0\\\" border=\\\"0\\\"><tr>\\n    <td style=\\\"background-color:#1a56db;border-radius:6px;\\\"><a href=\\\"{{sheet_url}}\\\" style=\\\"display:inline-block;padding:10px 18px;font-size:14px;font-weight:bold;color:#ffffff;text-decoration:none;\\\">Open your skills sheet</a></td>\\n  </tr></table>\\n  <div style=\\\"font-size:12px;color:#4b5563;padding-top:16px;\\\">Track your progress in the <b>status</b> column of the Skills tab: the report never overwrites it.<br>Run {{run_id}}</div>\\n</td></tr>\\n\\n</table>\\n</td></tr>\\n</table>\\n</body>\\n</html>\\n\";\n\nconst s = $('Settings').first().json;\nconst a = s.analysis;\nconst esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;');\nconst safeUrl = (u) => (/^https?:\\/\\//i.test(String(u || '')) ? esc(u) : '');\nconst fill = (tpl, values) => tpl.replace(/{{(\\w+)}}/g, (m, k) => (k in values ? values[k] : m));\n\nconst week = new Date(a.run_id).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: s.timezone });\nconst total = a.jobs_analyzed || 0;\n\nconst top = [...a.skills].sort((x, y) => y.count - x.count).slice(0, 3);\nconst badge = (inCv) => inCv\n  ? '<span style=\"font-size:12px;color:#03543f;background-color:#def7ec;padding:2px 8px;border-radius:10px;\">in your CV</span>'\n  : '<span style=\"font-size:12px;color:#9b1c1c;background-color:#fde8e8;padding:2px 8px;border-radius:10px;\">missing</span>';\nconst topRows = top.map((sk, i) =>\n  '<tr>' +\n  '<td style=\"padding:8px 0;border-bottom:1px solid #e5e7eb;font-size:15px;color:#111827;\"><b>' + (i + 1) + '. ' + esc(sk.name) + '</b> ' + badge(sk.in_cv) + '</td>' +\n  '<td align=\"right\" style=\"padding:8px 0;border-bottom:1px solid #e5e7eb;font-size:14px;color:#374151;white-space:nowrap;\">' +\n  esc(sk.count) + (total ? ' of ' + esc(total) + ' postings' : ' postings') + '</td>' +\n  '</tr>').join('');\n\nconst focusBlocks = a.focus.map((f) => {\n  const topics = (f.topics || []).map((t) => '<li style=\"margin:2px 0;\">' + esc(t) + '</li>').join('');\n  const links = (f.resources || []).map((r) => {\n    const url = safeUrl(r.url);\n    return '<li style=\"margin:2px 0;\">' + (url ? '<a href=\"' + url + '\" style=\"color:#1a56db;\">' + esc(r.title || r.url) + '</a>' : esc(r.title)) + '</li>';\n  }).join('');\n  return '<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"margin-top:12px;\"><tr>' +\n    '<td style=\"border:1px solid #e5e7eb;border-radius:8px;padding:14px;font-size:14px;line-height:1.5;color:#1f2937;\">' +\n    '<div style=\"font-size:16px;font-weight:bold;color:#111827;\">' + esc(f.skill) + '</div>' +\n    (f.why ? '<div style=\"color:#4b5563;margin:2px 0 8px 0;\">' + esc(f.why) + '</div>' : '') +\n    (topics ? '<div style=\"font-weight:bold;\">Topics</div><ul style=\"margin:4px 0 8px 0;padding-left:20px;\">' + topics + '</ul>' : '') +\n    (links ? '<div style=\"font-weight:bold;\">Resources</div><ul style=\"margin:4px 0 8px 0;padding-left:20px;\">' + links + '</ul>' : '') +\n    (f.project_idea ? '<div><b>Project idea:</b> ' + esc(f.project_idea) + '</div>' : '') +\n    '</td></tr></table>';\n}).join('');\n\nconst subject = 'Skill Analyzer — week of ' + week + ': ' + a.focus.slice(0, 3).map((f) => f.skill).join(', ');\nconst html = fill(TEMPLATE, {\n  subject: esc(subject),\n  week: esc(week),\n  summary: esc(a.summary || ''),\n  top_skill_rows: topRows,\n  jobs_analyzed: esc(total),\n  focus_blocks: focusBlocks,\n  weekly_task: esc(a.weekly_task || ''),\n  sheet_url: esc(s.sheet_url),\n  run_id: esc(a.run_id),\n});\nreturn [{ json: { to: s.recipient, subject, html } }];\n"
+      },
+      "id": "cccb580d-4e4e-4936-be54-e5a17ffee39f",
+      "name": "Build Email",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        300
+      ],
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "send",
+        "sendTo": "={{ $json.to }}",
+        "subject": "={{ $json.subject }}",
+        "emailType": "html",
+        "message": "={{ $json.html }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "1b71ca49-d9eb-4cb5-ab1a-34b0d2fc4ae9",
+      "webhookId": "2aaffe5d-2735-4179-bea3-c8b820d55b50",
+      "name": "Send Email",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1320,
+        300
+      ],
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// ===== Report Summary: what this run did (returned to main.json) =====\nconst s = $('Settings').first().json;\nconst c = $('Plan Sheet Changes').first().json;\nreturn [{\n  json: {\n    run_id: s.analysis.run_id,\n    test_run: s.test_run,\n    sheets_already_updated: c.already_done,\n    skills_added: c.add.length,\n    skills_updated: c.update.length,\n    plans_added: c.plans.length,\n    email_sent_to: s.recipient,\n    email_subject: $('Build Email').first().json.subject,\n  },\n}];\n"
+      },
+      "id": "9bc2687e-4e31-4540-aea2-505ec46a5bb6",
+      "name": "Report Summary",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        300
+      ],
+      "executeOnce": true
+    }
+  ],
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Manual Trigger (testing)": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Read Plans",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Plans": {
+      "main": [
+        [
+          {
+            "node": "Read Skills",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Skills": {
+      "main": [
+        [
+          {
+            "node": "Plan Sheet Changes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Plan Sheet Changes": {
+      "main": [
+        [
+          {
+            "node": "New Skills",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Known Skills",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Plan Rows",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Build Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "New Skills": {
+      "main": [
+        [
+          {
+            "node": "Append New Skills",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Known Skills": {
+      "main": [
+        [
+          {
+            "node": "Update Known Skills",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Plan Rows": {
+      "main": [
+        [
+          {
+            "node": "Append Plans",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Email": {
+      "main": [
+        [
+          {
+            "node": "Send Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Email": {
+      "main": [
+        [
+          {
+            "node": "Report Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Jerusalem"
+  },
+  "active": false,
+  "tags": []
+}
