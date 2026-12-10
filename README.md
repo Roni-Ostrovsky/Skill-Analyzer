@@ -76,7 +76,7 @@ A Schedule Trigger (Sunday 09:00) and a Manual Trigger for demos start the three
 - **Privacy.** The CV stays in a gitignored local file and is scrubbed before it reaches Gemini. No keys, tokens or personal data are in the repo: credentials live in n8n, and the Sheet ID and email address are placeholders.
 - **No made-up links.** When the model isn't sure of a resource's exact URL, the prompt tells it to give a Google search link instead.
 
-The full prompts, word for word, are in `prompts/`. Track B's decisions are in `DESIGN.md`.
+The full prompts, word for word, are in `prompts/`. Every design decision, from both tracks, is explained in `DESIGN.md`.
 
 ## Error handling and reliability
 
@@ -110,7 +110,7 @@ The full prompts, word for word, are in `prompts/`. Track B's decisions are in `
 | `config/companies.json` | The companies and their job-board endpoints |
 | `samples/` | Sample jobs (input of `analyze`) and a sample analysis (input of `report`) |
 | `SETUP.md` | How to run your own copy |
-| `DESIGN.md`, `WORK_SPLIT.md` | Track B design decisions; the work split and contracts |
+| `DESIGN.md`, `WORK_SPLIT.md` | Design decisions of both tracks; the work split and contracts |
 
 The sections below are the detailed reference for collect-jobs and report.
 
