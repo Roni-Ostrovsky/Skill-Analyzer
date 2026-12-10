@@ -42,7 +42,7 @@ To run your own copy (Google Cloud, Sheet, credentials, CV and the values to cha
 
 **Pipeline:**
 1. `Settings` → `Which Source?` → `Companies` (one request per company page).
-2. `Fetch Job Lists`. A failing source is logged in `stats.failed` and skipped.
+2. `Fetch Job Lists` (60 s timeout per page). A failing source is logged in `stats.failed` and skipped: `"Apple"` means every page failed, `"Apple (1 of 8 pages)"` means the other pages were still used.
 3. `Normalize & Filter` → `Candidate Jobs` (pasted jobs from `Parse Form` join here) → `Read Seen Jobs` (Jobs tab) → `Select New Jobs`.
 4. `Fetch Details`, for the full text of Apple (and Workday) jobs.
 5. `Add Details` → `New to Jobs Tab?` → `Save to Jobs Tab` → `Build Output` (contract 2.1).
@@ -53,6 +53,7 @@ To run your own copy (Google Cloud, Sheet, credentials, CV and the values to cha
 - **Always excluded:** QA / test / automation / SDET / verification / validation, SRE / DevOps / production engineering, support, sales, consultants, management and team leads, design, analysts, hardware. In Israel "Automation Engineer" almost always means QA, so it's excluded too.
 - **Excluded only if the title has no clear developer keyword:** infra, ops, data engineer, security engineer. This keeps titles like "Software Engineer – Cloud Infrastructure".
 - **Seniority:** with `seniority: 'junior'` (in `Settings`), senior / staff / principal / lead titles are dropped. Junior / student / intern / graduate-year titles, plus Amazon's intern and university flags, rank first.
+- **Experience:** with `seniority: 'junior'`, postings that ask for more than 3 years of experience are dropped ("5+ years of experience", "4-6 years developing ..."; the largest number in the posting counts). Titles marked student, intern, graduate or junior are kept. On 10.12 this removed 32 of 71 otherwise matching postings, all asking for 4-8 years.
 - The description must have at least 200 characters of plain text.
 
 **Selection:**
