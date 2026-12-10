@@ -70,9 +70,12 @@ Open each node listed, change the value, and save the workflow.
 2. **analyze**: run it on the sample jobs (`main` can pass `{ "source": "sample" }` to collect-jobs, which needs no network or Sheet).
 3. **report**: run it alone. With no input it uses the sample analysis: you get Skills and Plans rows and an email. Change a `status` by hand and run it again: your `status` must stay.
 4. **main**: **Execute workflow** from **Manual Run (demo)**, end to end.
-5. For the weekly schedule, **publish (activate)** `main`.
+5. For the weekly schedule, **publish (activate)** `collect-jobs`, `analyze`, `report` **and** `main`. When `main` runs from the schedule, n8n runs only the *published* version of each sub-workflow, and fails with "Workflow is not active and cannot be executed" if one isn't published. Runs you start from the editor use the latest saved versions instead. After changing a sub-workflow, publish it again so the schedule picks up the change.
 
 ## Good to know
+
+- **Gemini model:** `analyze` uses `models/gemini-3.5-flash-lite` (its **Config** node, `gemini_model`). Don't switch back to `gemini-2.5-flash`: Google no longer offers it to new API keys (`404 ... no longer available to new users`).
+- **Gemini "high demand" (503):** free-tier models are sometimes overloaded. The Gemini nodes retry 5 times; if a run still fails, run it again a few minutes later.
 
 - **Weekly sign-in expiry:** while your Google Cloud app is in "Testing" mode, Google expires the Sheets/Gmail sign-in after 7 days. If a weekly run fails with an auth error, open the credential and click **Sign in with Google** again.
 - **Pasting jobs by hand:** `collect-jobs` has a **Job Form** (see README → Job sources).

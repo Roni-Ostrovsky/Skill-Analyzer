@@ -11,7 +11,7 @@ Decisions that shape how the program works, in the order the data flows through 
 
 - **One call for everything.** All jobs (5–10) and the CV go to Gemini in a single request. Because one call names every skill under the same rules, the names stay consistent: "JS" in one posting and "JavaScript" in another become the same skill. It also means one request per run, which keeps us well within the free tier.
 - **The LLM finds the CV's skills.** Whether the candidate has a skill comes from the skills the LLM extracts from the CV. Words in the CV text are not matched directly.
-- **Model:** `gemini-2.5-flash` for both LLM calls.
+- **Model:** `gemini-3.5-flash-lite` for both LLM calls. (`gemini-2.5-flash` was the first choice, but Google no longer offers it to new API keys.) This model sometimes copies the category into a focus skill name (`"AWS (cloud)"`), so **Validate Plan** strips a trailing `(category)` before matching the name.
 
 ## 3. Counting and comparing (code, not the LLM)
 
