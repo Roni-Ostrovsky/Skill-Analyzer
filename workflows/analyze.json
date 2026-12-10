@@ -1,0 +1,425 @@
+{
+  "id": "SkillAnalyzAnlz0",
+  "name": "Skill Analyzer — analyze",
+  "nodes": [
+    {
+      "id": "0e7bc597-a17e-4f16-78bf-d5d630e13980",
+      "name": "Workflow Input",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {
+        "inputSource": "passthrough"
+      }
+    },
+    {
+      "id": "cac89479-8a40-8c40-3947-375a4a5f939e",
+      "name": "Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        300
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "09eadd24-fd8d-45a5-7a27-16fe99de81bf",
+              "name": "cv_path",
+              "value": "C:/Users/Roni/Desktop/projects/Skill Analyzer/cv/cv.txt",
+              "type": "string"
+            },
+            {
+              "id": "a2442e13-b478-f094-c3ec-0f796f9c8fca",
+              "name": "gemini_model",
+              "value": "models/gemini-2.5-flash",
+              "type": "string"
+            },
+            {
+              "id": "10c767c0-e895-b3c4-851a-1a66a41c853f",
+              "name": "top_skills_for_plan",
+              "value": 15,
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "4a0ea123-4a30-a9f4-19f0-d94bd858e351",
+      "name": "Read CV",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1.1,
+      "position": [
+        440,
+        300
+      ],
+      "parameters": {
+        "operation": "read",
+        "fileSelector": "={{ $json.cv_path }}",
+        "options": {}
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "54e21802-054b-f4f9-c0a4-7cb0e24c1ce1",
+      "name": "Prepare Inputs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        300
+      ],
+      "parameters": {
+        "jsCode": "// Builds the input for LLM call 1: all jobs (contract 2.1) + the CV text after the PII scrub.\nconst input = $('Workflow Input').first().json;\nconst jobs = Array.isArray(input.jobs) ? input.jobs : [];\nif (jobs.length === 0) {\n  throw new Error('analyze: no jobs in the input (expected contract 2.1: { run_id, jobs: [...] })');\n}\n\nconst cvItem = $input.first();\nif (!cvItem || !cvItem.binary || !cvItem.binary.data) {\n  throw new Error('analyze: CV file not found at ' + $('Config').first().json.cv_path);\n}\nconst cvBuffer = await this.helpers.getBinaryDataBuffer(0, 'data');\nlet cv = cvBuffer.toString('utf8').replace(/^\\uFEFF/, '').trim();\nif (!cv) throw new Error('analyze: CV file is empty');\n\n// PII scrub. This is a safety net: cv.txt should already be censored by hand.\n// The Gemini free tier may use prompts to improve Google's products.\ncv = cv\n  .replace(/[\\w.+-]+@[\\w-]+(\\.[\\w-]+)+/g, '[email]')\n  .replace(/\\b(https?:\\/\\/|www\\.)\\S+/gi, '[link]')\n  .replace(/\\b(linkedin|github)\\.com\\/\\S+/gi, '[link]')\n  // phone and ID numbers: runs of 9+ digits (keeps date ranges like \"2019 - 2023\")\n  .replace(/\\+?\\d[\\d\\s().-]{7,}\\d/g, (m) => (m.replace(/\\D/g, '').length >= 9 ? '[number]' : m))\n  .slice(0, 15000);\n\nconst MAX_DESCRIPTION = 6000;\nconst jobsText = jobs\n  .map((j) =>\n    [\n      '### JOB id=' + j.id,\n      'Title: ' + (j.title || ''),\n      'Company: ' + (j.company || ''),\n      '',\n      String(j.description || '').slice(0, MAX_DESCRIPTION),\n    ].join('\\n'),\n  )\n  .join('\\n\\n');\n\nreturn [\n  {\n    json: {\n      run_id: input.run_id || new Date().toISOString(),\n      jobs_analyzed: jobs.length,\n      job_ids: jobs.map((j) => String(j.id)),\n      jobs_text: jobsText,\n      cv_text: cv,\n    },\n  },\n];\n"
+      }
+    },
+    {
+      "id": "5fd561f6-0dbc-5457-afec-3e2c20894740",
+      "name": "Extract Skills",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.7,
+      "position": [
+        880,
+        300
+      ],
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are a precise technical recruiter's assistant. Extract skills from job postings and from a candidate's CV.\n\nTASK\n1. For EVERY job below, list the skills the posting asks for. Return one entry per job, using the exact job id given after \"id=\".\n2. From the CV, list the skills the candidate clearly has (named in a skills list, or used in a job, project or course). Do not guess skills the CV does not mention.\n\nWHAT COUNTS AS A SKILL\n- Programming/query languages, frameworks and libraries, tools, databases, cloud platforms and services, engineering concepts/practices, and soft skills.\n- NOT skills: years of experience, degrees, seniority, salary, location, generic phrases (\"passion for technology\", \"self-motivated\"). Exception: \"fast learner\" / \"quick learner\" -> the soft skill \"Self-learning\".\n\nCATEGORIES (use exactly one per skill)\n- language: programming, query and markup languages (Python, Java, SQL, TypeScript, Bash, HTML, CSS)\n- framework: frameworks and libraries (React, Spring Boot, Django, .NET, Express, pandas)\n- tool: developer tools, databases, OS, message queues, CI services (Git, Docker, Kubernetes, PostgreSQL, MongoDB, Linux, Jenkins, Kafka, Jira)\n- cloud: cloud platforms and their services (AWS, Azure, Google Cloud, AWS Lambda, Firebase)\n- concept: practices and knowledge areas (REST APIs, Microservices, CI/CD, OOP, Data Structures, Algorithms, Unit Testing, Agile, System Design, Machine Learning)\n- soft: soft skills and spoken languages (Communication, Teamwork, Problem Solving, Self-learning, English, Hebrew)\n\nNORMALIZATION (output canonical names only, in English, even if the posting is in Hebrew)\nJS -> JavaScript | TS -> TypeScript | k8s -> Kubernetes | Postgres, psql -> PostgreSQL | Mongo -> MongoDB | Node, NodeJS -> Node.js | ReactJS, React.js -> React | Vue, VueJS -> Vue.js | Angular 2+, AngularJS -> Angular | dotnet, .NET Core, ASP.NET -> .NET | C sharp -> C# | Golang -> Go | Amazon Web Services -> AWS | GCP -> Google Cloud | MS SQL, SQL Server -> SQL Server | Spring -> Spring Boot | Unix -> Linux | REST, RESTful -> REST APIs | CI, CD, CI/CD pipelines -> CI/CD | OOP, object oriented -> OOP | ML -> Machine Learning | DS&A, data structures and algorithms -> Data Structures (and Algorithms as a separate skill) | GitHub, GitLab, version control -> Git | unit tests, TDD -> Unit Testing | team player -> Teamwork | English (high level) -> English\nFor anything not listed, use the official product name with its official capitalization (e.g. \"FastAPI\", \"Redis\", \"Terraform\").\n\nRULES\n- Each skill at most once per job and once in cv_skills.\n- required = true if the posting lists it as a requirement; false if it is marked as an advantage, a bonus or \"nice to have\".\n- Do not split one skill into variants (no \"Python 3\" next to \"Python\").\n- Use the same name and category for the same skill everywhere.\n\nJOBS\n{{ $json.jobs_text }}\n\nCV\n{{ $json.cv_text }}",
+        "hasOutputParser": true
+      },
+      "retryOnFail": true,
+      "maxTries": 5,
+      "waitBetweenTries": 5000
+    },
+    {
+      "id": "165cf146-9de6-5929-3551-ba94a6ff212d",
+      "name": "Gemini (extract)",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        860,
+        520
+      ],
+      "parameters": {
+        "modelName": "={{ $('Config').first().json.gemini_model }}",
+        "options": {
+          "temperature": 0.1,
+          "maxOutputTokens": 16384
+        }
+      },
+      "credentials": {
+        "googlePalmApi": {
+          "id": "SkillAnalyzGemin",
+          "name": "Gemini (Skill Analyzer)"
+        }
+      }
+    },
+    {
+      "id": "ee346b21-8433-8ec5-e3a7-fecff93b4d6e",
+      "name": "Skills Schema",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        1040,
+        520
+      ],
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"jobs\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"job_id\": {\n            \"type\": \"string\"\n          },\n          \"skills\": {\n            \"type\": \"array\",\n            \"items\": {\n              \"type\": \"object\",\n              \"properties\": {\n                \"name\": {\n                  \"type\": \"string\"\n                },\n                \"category\": {\n                  \"type\": \"string\",\n                  \"enum\": [\n                    \"language\",\n                    \"framework\",\n                    \"tool\",\n                    \"cloud\",\n                    \"concept\",\n                    \"soft\"\n                  ]\n                },\n                \"required\": {\n                  \"type\": \"boolean\"\n                }\n              },\n              \"required\": [\n                \"name\",\n                \"category\",\n                \"required\"\n              ]\n            }\n          }\n        },\n        \"required\": [\n          \"job_id\",\n          \"skills\"\n        ]\n      }\n    },\n    \"cv_skills\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"name\": {\n            \"type\": \"string\"\n          },\n          \"category\": {\n            \"type\": \"string\",\n            \"enum\": [\n              \"language\",\n              \"framework\",\n              \"tool\",\n              \"cloud\",\n              \"concept\",\n              \"soft\"\n            ]\n          }\n        },\n        \"required\": [\n          \"name\",\n          \"category\"\n        ]\n      }\n    }\n  },\n  \"required\": [\n    \"jobs\",\n    \"cv_skills\"\n  ]\n}"
+      }
+    },
+    {
+      "id": "3538afdb-e040-a69b-5e81-5d93d9ec5423",
+      "name": "Count Skills",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1260,
+        300
+      ],
+      "parameters": {
+        "jsCode": "// The LLM extracts and the code counts. Each skill counts at most once per job.\n// share = count / jobs_analyzed. in_cv = the skill is in the cv_skills list the LLM extracted.\nconst prep = $('Prepare Inputs').first().json;\nconst extracted = $input.first().json.output || {};\nconst CATEGORIES = ['language', 'framework', 'tool', 'cloud', 'concept', 'soft'];\n\n// Safety net on top of the normalization list in the prompt (lower-case alias -> canonical name).\nconst ALIASES = {\n  js: 'JavaScript', ts: 'TypeScript', k8s: 'Kubernetes', postgres: 'PostgreSQL', psql: 'PostgreSQL',\n  mongo: 'MongoDB', node: 'Node.js', nodejs: 'Node.js', reactjs: 'React', 'react.js': 'React',\n  vue: 'Vue.js', vuejs: 'Vue.js', angularjs: 'Angular', golang: 'Go', 'c sharp': 'C#',\n  dotnet: '.NET', '.net core': '.NET', 'asp.net': '.NET', 'amazon web services': 'AWS',\n  gcp: 'Google Cloud', 'google cloud platform': 'Google Cloud', 'ms sql': 'SQL Server',\n  rest: 'REST APIs', restful: 'REST APIs', 'rest api': 'REST APIs', ml: 'Machine Learning',\n};\nconst canonical = (name) => {\n  const t = String(name || '').trim().replace(/\\s+/g, ' ');\n  return ALIASES[t.toLowerCase()] || t;\n};\nconst keyOf = (name) => canonical(name).toLowerCase();\n\nconst validIds = new Set(prep.job_ids);\nconst seenJobs = new Set();\nconst bySkill = new Map();\n\nfor (const job of extracted.jobs || []) {\n  const id = String(job.job_id);\n  if (!validIds.has(id) || seenJobs.has(id)) continue; // unknown or repeated job id\n  seenJobs.add(id);\n  for (const s of job.skills || []) {\n    const key = keyOf(s.name);\n    if (!key) continue;\n    if (!bySkill.has(key)) bySkill.set(key, { name: canonical(s.name), jobs: new Set(), categories: {} });\n    const agg = bySkill.get(key);\n    if (agg.jobs.has(id)) continue; // count each job once\n    agg.jobs.add(id);\n    const category = CATEGORIES.includes(s.category) ? s.category : 'concept';\n    agg.categories[category] = (agg.categories[category] || 0) + 1;\n  }\n}\n\nif (seenJobs.size === 0) throw new Error('analyze: skill extraction returned no usable jobs');\nconst missing = prep.job_ids.filter((id) => !seenJobs.has(id));\nif (missing.length) console.log('Count Skills: the LLM skipped ' + missing.length + ' job(s): ' + missing.join(', '));\n\nconst jobsAnalyzed = seenJobs.size;\nconst cvSkills = [...new Set((extracted.cv_skills || []).map((s) => canonical(s.name)).filter(Boolean))];\nconst cvKeys = new Set(cvSkills.map((n) => n.toLowerCase()));\nconst mostCommon = (counts) => Object.entries(counts).sort((a, b) => b[1] - a[1])[0][0];\n\nconst skills = [...bySkill.entries()]\n  .map(([key, a]) => ({\n    name: a.name,\n    category: mostCommon(a.categories),\n    count: a.jobs.size,\n    share: Math.round((a.jobs.size / jobsAnalyzed) * 100) / 100,\n    in_cv: cvKeys.has(key),\n  }))\n  .sort((x, y) => y.count - x.count || x.name.localeCompare(y.name));\n\nconst topN = Number($('Config').first().json.top_skills_for_plan) || 15;\nconst topSkillsText = skills\n  .slice(0, topN)\n  .map((s) => '- ' + s.name + ' (' + s.category + '): ' + s.count + '/' + jobsAnalyzed + ' postings (' +\n    Math.round(s.share * 100) + '%), in CV: ' + (s.in_cv ? 'yes' : 'no'))\n  .join('\\n');\n\nreturn [\n  {\n    json: {\n      run_id: prep.run_id,\n      jobs_analyzed: jobsAnalyzed,\n      skills,\n      cv_skills: cvSkills,\n      top_skills_text: topSkillsText,\n      cv_text: prep.cv_text,\n    },\n  },\n];\n"
+      }
+    },
+    {
+      "id": "221b5d2c-d3b1-db79-f480-da20592577bf",
+      "name": "Gap Analysis",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.7,
+      "position": [
+        1480,
+        300
+      ],
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are a career coach for a junior software developer. Based on this week's job-market data and the candidate's CV, choose what they should learn next and give them a concrete plan.\n\nMARKET DATA ({{ $json.jobs_analyzed }} job postings analyzed; counts were computed exactly, do not change them)\n{{ $json.top_skills_text }}\n\nCANDIDATE CV\n{{ $json.cv_text }}\n\nPRODUCE\n1. focus: exactly 2 or 3 skills to focus on.\n   - Pick from the MARKET DATA list only and copy the skill name exactly as written there.\n   - Prefer skills with a high share that are NOT in the CV (in CV: no). Pick a skill that is already in the CV only if it is in high demand and the CV shows just a shallow use of it.\n   - why: one sentence with the real numbers, e.g. \"Appears in 6/8 postings and is missing from the CV\".\n   - topics: 3 to 5 concrete sub-topics, each learnable within 1-2 weeks (e.g. \"Dockerfile basics\", not \"Master Docker\").\n   - resources: 1 to 3 items. Use only official documentation or well-known free courses whose URL you are certain of (e.g. https://docs.docker.com/get-started/). If you are not certain of an exact URL, give a search instead: title = the search query, url = \"https://www.google.com/search?q=\" + the query URL-encoded. Never invent URLs.\n   - project_idea: a small project that builds on a project or experience already in the CV where possible, so it can go on the CV afterwards.\n2. weekly_task: ONE concrete task for this week (about 4-6 hours of work) on the first focus skill, with a clear \"done\" result (e.g. \"Write a Dockerfile for <project from CV> and push it to GitHub\").\n3. summary: one short paragraph (2-4 sentences) for the top of a weekly email: how many postings were analyzed, the hottest skills this week, and what the focus is and why. Address the candidate as \"you\".\n\nWrite in clear, simple English. No markdown in the field values.\n{{ $json.retry_reason ? \"\\nIMPORTANT: your previous answer was rejected for these reasons, fix them: \" + $json.retry_reason : \"\" }}",
+        "hasOutputParser": true
+      },
+      "retryOnFail": true,
+      "maxTries": 5,
+      "waitBetweenTries": 5000
+    },
+    {
+      "id": "3b7bbbc4-da38-7fa7-755e-04caf1db3a7c",
+      "name": "Gemini (plan)",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        1460,
+        520
+      ],
+      "parameters": {
+        "modelName": "={{ $('Config').first().json.gemini_model }}",
+        "options": {
+          "temperature": 0.2,
+          "maxOutputTokens": 16384
+        }
+      },
+      "credentials": {
+        "googlePalmApi": {
+          "id": "SkillAnalyzGemin",
+          "name": "Gemini (Skill Analyzer)"
+        }
+      }
+    },
+    {
+      "id": "a9164316-d299-275b-c609-ea9890eee38a",
+      "name": "Plan Schema",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        1640,
+        520
+      ],
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"focus\": {\n      \"type\": \"array\",\n      \"minItems\": 2,\n      \"maxItems\": 3,\n      \"items\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"skill\": {\n            \"type\": \"string\"\n          },\n          \"why\": {\n            \"type\": \"string\"\n          },\n          \"topics\": {\n            \"type\": \"array\",\n            \"items\": {\n              \"type\": \"string\"\n            }\n          },\n          \"resources\": {\n            \"type\": \"array\",\n            \"items\": {\n              \"type\": \"object\",\n              \"properties\": {\n                \"title\": {\n                  \"type\": \"string\"\n                },\n                \"url\": {\n                  \"type\": \"string\"\n                }\n              },\n              \"required\": [\n                \"title\",\n                \"url\"\n              ]\n            }\n          },\n          \"project_idea\": {\n            \"type\": \"string\"\n          }\n        },\n        \"required\": [\n          \"skill\",\n          \"why\",\n          \"topics\",\n          \"resources\",\n          \"project_idea\"\n        ]\n      }\n    },\n    \"weekly_task\": {\n      \"type\": \"string\"\n    },\n    \"summary\": {\n      \"type\": \"string\"\n    }\n  },\n  \"required\": [\n    \"focus\",\n    \"weekly_task\",\n    \"summary\"\n  ]\n}"
+      }
+    },
+    {
+      "id": "9739df82-1510-bfd2-96c7-78c03e52d107",
+      "name": "Validate Plan",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1860,
+        300
+      ],
+      "parameters": {
+        "jsCode": "// Checks the gap-analysis output against contract 2.2.\n// Invalid on the first run: send it back to Gap Analysis once, with the reasons.\n// Invalid again: fail loudly (main.json sends the error email).\nconst plan = $input.first().json.output || {};\nconst counted = $('Count Skills').first().json;\nconst known = new Map(counted.skills.map((s) => [s.name.toLowerCase(), s.name]));\nconst nonEmpty = (v) => typeof v === 'string' && v.trim().length > 0;\nconst errors = [];\n\nconst focus = Array.isArray(plan.focus) ? plan.focus.map((f) => f || {}) : [];\nif (focus.length < 2 || focus.length > 3) errors.push('focus must have 2-3 items, got ' + focus.length);\nconst used = new Set();\nfocus.forEach((f, i) => {\n  const at = 'focus[' + i + ']';\n  const name = known.get(String(f.skill || '').trim().toLowerCase());\n  if (!name) errors.push(at + '.skill \"' + f.skill + '\" is not in the market data list');\n  else if (used.has(name)) errors.push(at + '.skill \"' + name + '\" is repeated');\n  else {\n    used.add(name);\n    f.skill = name; // exact casing from the skills list\n  }\n  if (!nonEmpty(f.why)) errors.push(at + '.why is empty');\n  if (!nonEmpty(f.project_idea)) errors.push(at + '.project_idea is empty');\n  if (!Array.isArray(f.topics) || !f.topics.some(nonEmpty)) errors.push(at + '.topics is empty');\n  const resources = Array.isArray(f.resources) ? f.resources : [];\n  if (resources.length === 0) errors.push(at + '.resources is empty');\n  resources.forEach((r, j) => {\n    if (!r || !nonEmpty(r.title) || !/^https?:\\/\\/\\S+$/.test(String(r.url || '').trim())) {\n      errors.push(at + '.resources[' + j + '] needs a title and an http(s) url');\n    }\n  });\n});\nif (!nonEmpty(plan.weekly_task)) errors.push('weekly_task is empty');\nif (!nonEmpty(plan.summary)) errors.push('summary is empty');\n\nif (errors.length === 0) {\n  return [\n    {\n      json: {\n        valid: true,\n        plan: {\n          focus: focus.map((f) => ({\n            skill: f.skill,\n            why: f.why.trim(),\n            topics: f.topics.filter(nonEmpty).map((t) => t.trim()),\n            resources: f.resources.map((r) => ({ title: r.title.trim(), url: String(r.url).trim() })),\n            project_idea: f.project_idea.trim(),\n          })),\n          weekly_task: plan.weekly_task.trim(),\n          summary: plan.summary.trim(),\n        },\n      },\n    },\n  ];\n}\n\nif ($runIndex === 0) {\n  return [{ json: { ...counted, valid: false, retry_reason: errors.join('; ') } }];\n}\nthrow new Error('analyze: gap analysis output still invalid after one retry: ' + errors.join('; '));\n"
+      }
+    },
+    {
+      "id": "6a5fcdec-80cd-5a81-6a3e-39e793971dcc",
+      "name": "Plan valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2080,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "7f2d41ee-f8a4-7c4d-76bf-046faf31f43a",
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "384223c5-46a4-9849-674c-fd51fe253b78",
+      "name": "Build Output",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2300,
+        280
+      ],
+      "parameters": {
+        "jsCode": "// Contract 2.2 (analyze -> report).\nconst counted = $('Count Skills').first().json;\nconst plan = $input.first().json.plan;\nreturn [\n  {\n    json: {\n      run_id: counted.run_id,\n      jobs_analyzed: counted.jobs_analyzed,\n      skills: counted.skills,\n      focus: plan.focus,\n      weekly_task: plan.weekly_task,\n      summary: plan.summary,\n    },\n  },\n];\n"
+      }
+    }
+  ],
+  "connections": {
+    "Workflow Input": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Read CV",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read CV": {
+      "main": [
+        [
+          {
+            "node": "Prepare Inputs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Inputs": {
+      "main": [
+        [
+          {
+            "node": "Extract Skills",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Skills": {
+      "main": [
+        [
+          {
+            "node": "Count Skills",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Count Skills": {
+      "main": [
+        [
+          {
+            "node": "Gap Analysis",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gap Analysis": {
+      "main": [
+        [
+          {
+            "node": "Validate Plan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Plan": {
+      "main": [
+        [
+          {
+            "node": "Plan valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Plan valid?": {
+      "main": [
+        [
+          {
+            "node": "Build Output",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Gap Analysis",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini (extract)": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Extract Skills",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Skills Schema": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Extract Skills",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini (plan)": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Gap Analysis",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Plan Schema": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Gap Analysis",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Jerusalem"
+  },
+  "pinData": {},
+  "active": false,
+  "tags": []
+}
